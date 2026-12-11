@@ -393,15 +393,15 @@ namespace Floret
                 }
             var pts = new List<(float x, float y)>();
             // the oval outline
-            const int outline = 20;
+            const int outline = 32;
             for (var i = 0; i < outline; i++)
             {
                 var a = 2.0 * Math.PI * i / outline;
                 pts.Add((0.5f + 0.5f * (float)Math.Cos(a), 0.5f + 0.5f * (float)Math.Sin(a)));
             }
             // feature points: the strongest remaining gradient, with a minimum spacing
-            const float spacing = 0.085f;
-            const int features = 60;
+            const float spacing = 0.048f;
+            const int features = 110;
             var taken = new bool[w * h];
             for (var n = 0; n < features; n++)
             {
@@ -428,17 +428,34 @@ namespace Floret
                         if (u * u + v * v < spacing * spacing) taken[y * w + x] = true;
                     }
             }
-            // a few random fillers so flat areas are not empty
-            for (var i = 0; i < 10; i++)
+            // an inner ring and a jittered grid of fillers, so flat areas (cheeks, forehead) get an even mesh too
+            for (var i = 0; i < 20; i++)
             {
-                float u = 0.15f + 0.7f * (float)rnd.NextDouble(), v = 0.15f + 0.7f * (float)rnd.NextDouble();
-                var ex = (u - 0.5f) / 0.42f; var ey = (v - 0.5f) / 0.42f;
-                if (ex * ex + ey * ey < 1f) pts.Add((u, v));
+                var a = 2.0 * Math.PI * i / 20 + 0.1;
+                pts.Add((0.5f + 0.37f * (float)Math.Cos(a), 0.5f + 0.37f * (float)Math.Sin(a)));
             }
+            const float cell = 0.085f;
+            for (var gy = 0.12f; gy < 0.9f; gy += cell)
+                for (var gx = 0.12f; gx < 0.9f; gx += cell)
+                {
+                    float u = gx + ((float)rnd.NextDouble() - 0.5f) * cell * 0.7f, v = gy + ((float)rnd.NextDouble() - 0.5f) * cell * 0.7f;
+                    var ex = (u - 0.5f) / 0.34f; var ey = (v - 0.5f) / 0.34f;
+                    if (ex * ex + ey * ey >= 1f) continue;
+                    var near = false;
+                    foreach (var q in pts) { var dx = q.x - u; var dy = q.y - v; if (dx * dx + dy * dy < 0.055f * 0.055f) { near = true; break; } }
+                    if (!near) pts.Add((u, v));
+                }
             foreach (var tri in Delaunay(pts))
             {
+                if (Longest(pts[tri.a], pts[tri.b], pts[tri.c]) > 0.30f) continue;      // no long slivers across the oval
                 AddEdge(pts[tri.a], pts[tri.b]); AddEdge(pts[tri.b], pts[tri.c]); AddEdge(pts[tri.c], pts[tri.a]);
             }
+        }
+
+        static float Longest((float x, float y) a, (float x, float y) b, (float x, float y) c)
+        {
+            float D((float x, float y) p, (float x, float y) q) => (float)Math.Sqrt((p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y));
+            return Math.Max(D(a, b), Math.Max(D(b, c), D(c, a)));
         }
 
         readonly HashSet<long> seen = new HashSet<long>();
