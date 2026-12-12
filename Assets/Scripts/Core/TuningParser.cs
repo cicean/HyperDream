@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Reads the flat tuning file ({"fillGain": 0.9, "rampLift": 0.65}) that is pushed to the headset while tuning the

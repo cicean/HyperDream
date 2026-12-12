@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Floret are recorded here. The format follows
+All notable changes to HyperDream are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
@@ -17,14 +17,14 @@ All notable changes to Floret are recorded here. The format follows
 - **Cuphead filter** (4th, after Minecraft): the whole view redrawn as a 1930s hand-drawn cartoon: flat cel fills in a faded vintage palette, black hand-inked outlines of varying width, room-fixed paper/gouache texture, old-film grain, dust, scratches, flicker and vignette, and a 12 Hz "boil" that re-draws lines and texture. Procedural shader only; no new permission. Reference: Cuphead footage. Sound is a follow-up.
 - Controls: right controller A (next filter), B (raw view on and off), left controller X (debug readout).
 - Debug readout and log lines: frame rate against the display target with a low-frame-rate flag, camera frame age, camera state,
-  detector state and run time (`[Floret] perf: ...`, `[Floret] detect: ...`).
+  detector state and run time (`[HyperDream] perf: ...`, `[HyperDream] detect: ...`).
 - Camera permission flow: request at first launch, no frame read before it is granted, and a fallback that keeps the system
   passthrough (still filtered) with a short notice if it is refused.
 - Project setup and build tooling: Android/IL2CPP/ARM64 settings, scene builder, app icon, development APK build, all from
-  the command line (`Floret.EditorTools.FloretSceneBuilder`).
+  the command line (`HyperDream.EditorTools.HyperDreamSceneBuilder`).
 - Unit tests for filter selection and detection tracking (10 tests).
 - Documentation: `README.md`, `docs/camera-access.md`, `docs/test-notes.md` and the OpenSpec change
-  `floret-quest3-passthrough-filter-mvp` (proposal, specs, design, tasks).
+  `hyperdream-quest3-passthrough-filter-mvp` (proposal, specs, design, tasks).
 
 ### Changed
 

@@ -75,7 +75,7 @@ Source: the user's recording `Recording 2026-12-07 143101.mp4` (1306x692, 30 fps
 
 ## Impact
 
-- Code, Matrix only: `Floret/MatrixRain` shader (depth reconstruction, normals, surface grid, flow direction, planarity weight, depth and crease lines); `MatrixRain` component (enable and release the depth manager while the filter is active, scene permission, new tuning keys, depth-ready notice); Matrix overlay in the scene builder if needed. Reuses, without editing, the project's existing depth setup (package, OpenXR occlusion feature, `USE_SCENE` permission, `EnvironmentDepthManager` in the scene).
+- Code, Matrix only: `HyperDream/MatrixRain` shader (depth reconstruction, normals, surface grid, flow direction, planarity weight, depth and crease lines); `MatrixRain` component (enable and release the depth manager while the filter is active, scene permission, new tuning keys, depth-ready notice); Matrix overlay in the scene builder if needed. Reuses, without editing, the project's existing depth setup (package, OpenXR occlusion feature, `USE_SCENE` permission, `EnvironmentDepthManager` in the scene).
 - Must leave the depth manager and permission state as the other filters expect when Matrix is left.
 - Performance: depth taps per pixel (about 5 for normals plus lines) on a full-view pass; must hold 66 fps (Minecraft measured 72 with one depth tap, so budget exists but is unmeasured here).
 - Offline: everything runs on the headset with no network. Geometry comes from the system's on-device depth; no model is added and nothing is downloaded or sent. The person detector is not used.

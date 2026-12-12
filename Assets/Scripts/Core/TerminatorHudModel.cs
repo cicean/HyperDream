@@ -1,7 +1,7 @@
 using System;
 using System.Text;
 
-namespace Floret
+namespace HyperDream
 {
     public enum HudBlockKind { Text, Numbers, Criteria, Compass, Grid }
     public enum HudAnchor { Left, Right, Center }

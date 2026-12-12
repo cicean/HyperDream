@@ -9,7 +9,7 @@
 **1. Synthesise, do not ship the originals.**
 The Matrix music and Minecraft music are copyrighted. Generating the sounds avoids shipping them and keeps the APK small. Override slots (`entryClip`, `ambientClip` on `FilterDefinition`) let the user use any clip they own; leaving them empty uses the synthesised sound. The reference clips' audio is only analysed.
 
-**2. `SoundSynth` (pure, in `Floret.Core`) builds float[] buffers.**
+**2. `SoundSynth` (pure, in `HyperDream.Core`) builds float[] buffers.**
 - `MatrixEntry(seconds=2.0)`: a saw/sine drone sweeping 45 → 110 Hz with amplitude rising (matches the clip's low rising drone), plus band-passed noise whose centre rises 300 → 3000 Hz (the "code build"), ends with a 0.35 s sub hit at 40 Hz with fast decay.
 - `MatrixAmbient(seconds=12)`: low 55 Hz pad (two detuned sines, slow tremolo) with sparse 1.2–2.4 kHz blips (5 ms, random pitch from a seed) every 0.4–1.5 s; made loop-safe by starting and ending at zero amplitude with a crossfaded tail.
 - `MinecraftEntry`: a 60 ms pitch-dropping thump + noise burst (block place) then three piano-like notes (C4, E4, G4 style arpeggio, additive sine with 1/n partials, 1.2 s decay, 140 ms apart).

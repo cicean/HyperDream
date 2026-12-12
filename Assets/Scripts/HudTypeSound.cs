@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Teletype click for every character the HUD types, and a soft two-tone beep when an analysis table completes, as in

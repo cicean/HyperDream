@@ -1,8 +1,8 @@
 # Tasks
 
-## 1. Shader `Floret/CupheadToon`
+## 1. Shader `HyperDream/CupheadToon`
 
-- [x] 1.1 Sphere vertex/fragment skeleton, premultiplied alpha, scene lookup from `_SceneTex`, `_CamRot`, `_CamA` (as `FloretMatrixRain`), fade over the camera border
+- [x] 1.1 Sphere vertex/fragment skeleton, premultiplied alpha, scene lookup from `_SceneTex`, `_CamRot`, `_CamA` (as `HyperDreamMatrixRain`), fade over the camera border
 - [x] 1.2 Cel fills: five-tap flatten, exposure gain, brightness posterised to 4 anti-aliased bands, hue kept, saturation reduced
 - [x] 1.3 Vintage grade: warm shadows (not black), cream highlights
 - [x] 1.4 Ink outlines: luminance + chroma edge detection, noise-modulated width and breaks, warm near-black ink
@@ -13,7 +13,7 @@
 
 ## 2. Component and wiring
 
-- [x] 2.1 Pure `BoilClock` helper in `Floret.Core` (step index and fraction from time and rate) with edit-mode tests
+- [x] 2.1 Pure `BoilClock` helper in `HyperDream.Core` (step index and fraction from time and rate) with edit-mode tests
 - [x] 2.2 `CupheadToon` component: camera texture, capture rotation, intrinsics, reveal over 1.5 s, boil seed, tune.json keys
 - [x] 2.3 Scene builder: material, overlay prefab, `Assets/Filters/Cuphead.asset` (periphery sepia, auto exposure, no detection, no sound), fourth slot in `FilterController.filters`
 - [x] 2.4 Edit-mode test: selection cycle HUD, Matrix, Minecraft, Cuphead, wrap to HUD

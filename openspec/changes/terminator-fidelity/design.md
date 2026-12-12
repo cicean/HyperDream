@@ -7,7 +7,7 @@ State on the `feature/terminator-scan-parity` branch (PR #5): `yolo11n-seg` at 4
 ## Decisions
 
 **1. Contour: trace on the CPU, draw as a line (outline quality).**
-A pure-logic `ContourTracer` (Floret.Core, unit tested on synthetic masks):
+A pure-logic `ContourTracer` (HyperDream.Core, unit tested on synthetic masks):
 1. Upsample the mask to 4x (416 x 416) with bicubic interpolation and blur it with a Gaussian of sigma 1.5 px: this removes the texel staircase.
 2. Marching squares at level 0.5 gives closed polylines; keep the largest outer one (holes under 2 % of its area are dropped).
 3. Chaikin smoothing (2 rounds), then resample at a constant spacing of 1 % of the perimeter and simplify with Ramer-Douglas-Peucker at 0.15 % of the box size.

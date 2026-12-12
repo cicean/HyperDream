@@ -26,6 +26,6 @@ Direction from the user, in two steps. First: mosaic glyphs and binary 0/1 are o
 
 ## Impact
 
-- Code: new shader `Floret/MatrixRain`, `MatrixRain` component, `GreenRamp` (Core, tested), `RampKind` on `FilterDefinition`, `CameraFrameDisplay.LeftCamera`; edits to `FilterController` and `FloretSceneBuilder`.
+- Code: new shader `HyperDream/MatrixRain`, `MatrixRain` component, `GreenRamp` (Core, tested), `RampKind` on `FilterDefinition`, `CameraFrameDisplay.LeftCamera`; edits to `FilterController` and `HyperDreamSceneBuilder`.
 - Performance: one full-view fragment pass; scene lookups only for cells that can show a glyph; no detection model running in this filter. Must hold 66 fps.
 - Privacy: unchanged; the camera image reaches only the GPU shader, nothing is stored or sent.

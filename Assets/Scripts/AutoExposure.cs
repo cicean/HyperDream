@@ -2,7 +2,7 @@ using Meta.XR;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Measures how bright the scene is and turns it into an exposure gain for the red look, so a dim room and a lit
@@ -33,7 +33,7 @@ namespace Floret
             get => active;
             set
             {
-                if (active && !value) { Gain = 1f; Shader.SetGlobalFloat("_FloretExposure", 1f); }
+                if (active && !value) { Gain = 1f; Shader.SetGlobalFloat("_HyperDreamExposure", 1f); }
                 active = value;
             }
         }
@@ -45,7 +45,7 @@ namespace Floret
         public float Gain { get; private set; } = 1f;
         public float Mean { get; private set; } = -1f;
 
-        void Awake() => Shader.SetGlobalFloat("_FloretExposure", 1f);
+        void Awake() => Shader.SetGlobalFloat("_HyperDreamExposure", 1f);
 
         void Update()
         {
@@ -87,7 +87,7 @@ namespace Floret
 
             var wanted = RedRamp.ExposureGain(Mean, LiveTuning.Get("exposureTarget", Target), LiveTuning.Get("minGain", minGain), LiveTuning.Get("maxGain", maxGain));
             Gain = Mathf.Lerp(Gain, wanted, 1f - Mathf.Exp(-followSpeed * interval));
-            Shader.SetGlobalFloat("_FloretExposure", Gain);
+            Shader.SetGlobalFloat("_HyperDreamExposure", Gain);
         }
 
         void OnDestroy()

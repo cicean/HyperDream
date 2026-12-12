@@ -29,7 +29,7 @@ Four device tests failed, each in a way that taught the same lesson: **a 2D pict
 ## Impact
 
 - Packages and settings: add `com.unity.xr.meta-openxr` (Meta Depth API through OpenXR), enable the OpenXR occlusion and session features, scene support Required, manifest permission `com.oculus.permission.USE_SCENE` (runtime request at filter start; the user must grant it once). Vulkan and multiview are already set.
-- Code: rewrite `Floret/MinecraftWorld` shader (depth reconstruction, voxel ray-box hit, faces); `MinecraftWorld` component (depth manager on/off, permission, camera position); scene builder (depth manager object, overlay without detection).
+- Code: rewrite `HyperDream/MinecraftWorld` shader (depth reconstruction, voxel ray-box hit, faces); `MinecraftWorld` component (depth manager on/off, permission, camera position); scene builder (depth manager object, overlay without detection).
 - Docs: README, CHANGELOG, test notes.
 - Performance: one full-view fragment pass with one depth sample and about 6 colour taps; the depth API itself costs GPU time. Must hold 66 fps.
 - Privacy: unchanged in kind: the depth and camera images reach only the GPU; nothing is stored or sent. Scene permission is requested.

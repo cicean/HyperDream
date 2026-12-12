@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Small head-locked text showing the camera access state. When camera frames cannot be used the

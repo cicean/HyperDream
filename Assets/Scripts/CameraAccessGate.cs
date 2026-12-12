@@ -3,7 +3,7 @@ using Meta.XR;
 using UnityEngine;
 using UnityEngine.Android;
 
-namespace Floret
+namespace HyperDream
 {
     public enum CameraAccessState
     {
@@ -21,7 +21,7 @@ namespace Floret
     /// </summary>
     public class CameraAccessGate : MonoBehaviour
     {
-        const string Tag = "[Floret] ";
+        const string Tag = "[HyperDream] ";
         static readonly string Permission_ = OVRPermissionsRequester.PassthroughCameraAccessPermission;
 
         public static CameraAccessState State { get; private set; } = CameraAccessState.Unknown;

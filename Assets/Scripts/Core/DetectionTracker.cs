@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>A detected box in image viewport coordinates (0..1, y up) with a steady id across updates.</summary>
     public readonly struct TrackedBox

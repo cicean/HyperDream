@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// The thin line round a target: the smooth closed contour from ContourTracer / ContourFilter, drawn as a strip of quads

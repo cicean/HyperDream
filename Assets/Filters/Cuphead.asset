@@ -11,7 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: aebd1249a30608c4581788989d6f1935, type: 3}
   m_Name: Cuphead
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.FilterDefinition
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.FilterDefinition
   displayName: Cuphead
   feedMaterial: {fileID: 0}
   stylePeriphery: 1

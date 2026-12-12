@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Minecraft-style stand-ins for detected objects: for a COCO class, a small relief picture made of blocks.

@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Holds the filter list, the current selection and the raw-view toggle, and applies them to the camera feed.
@@ -36,7 +36,7 @@ namespace Floret
 
         void OnEnable() => OVRManager.BoundaryVisibilityChanged += OnBoundaryChanged;
         void OnDisable() => OVRManager.BoundaryVisibilityChanged -= OnBoundaryChanged;
-        static void OnBoundaryChanged(OVRPlugin.BoundaryVisibility v) => Debug.Log("[Floret] boundary visibility: " + v);
+        static void OnBoundaryChanged(OVRPlugin.BoundaryVisibility v) => Debug.Log("[HyperDream] boundary visibility: " + v);
 
         bool boundaryLogged, boundaryState;
         float nextBoundaryLog = 3f;
@@ -97,7 +97,7 @@ namespace Floret
             {
                 boundaryLogged = true;
                 boundaryState = now;
-                Debug.Log("[Floret] boundary suppressed by the system: " + now + " (requested " + OVRManager.instance.shouldBoundaryVisibilityBeSuppressed + ")");
+                Debug.Log("[HyperDream] boundary suppressed by the system: " + now + " (requested " + OVRManager.instance.shouldBoundaryVisibilityBeSuppressed + ")");
             }
             nextBoundaryLog = Time.unscaledTime + 1f;
         }
@@ -208,7 +208,7 @@ namespace Floret
                 overlay = Instantiate(filter.overlayPrefab, overlayParent, false);
 
             if (toast != null) toast.Show(CurrentName);
-            Debug.Log("[Floret] filter: " + CurrentName);
+            Debug.Log("[HyperDream] filter: " + CurrentName);
             FilterChanged?.Invoke(filter);
         }
     }

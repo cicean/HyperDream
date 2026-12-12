@@ -43,7 +43,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 420736e55db4e164eb9040c277a2ee83, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.MatrixRain
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.MatrixRain
   template: {fileID: 2100000, guid: d186ece53f9727743984a7342592bf59, type: 2}
   radius: 2
   revealSeconds: 2.5

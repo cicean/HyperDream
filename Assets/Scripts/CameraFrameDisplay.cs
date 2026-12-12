@@ -1,7 +1,7 @@
 using Meta.XR;
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Shows live stereo passthrough camera frames. Each eye has its own quad, placed where its camera's
@@ -154,7 +154,7 @@ namespace Floret
             leftQuad.sharedMesh = MakeQuad(leftCamera);
             rightQuad.sharedMesh = MakeQuad(rightCamera);
             built = true;
-            Debug.Log($"[Floret] camera feed placed at {distance} m (L {leftCamera.CurrentResolution}, R {rightCamera.CurrentResolution}, " +
+            Debug.Log($"[HyperDream] camera feed placed at {distance} m (L {leftCamera.CurrentResolution}, R {rightCamera.CurrentResolution}, " +
                       $"sensor {leftCamera.Intrinsics.SensorResolution}, f {leftCamera.Intrinsics.FocalLength}, pp {leftCamera.Intrinsics.PrincipalPoint})");
         }
 

@@ -171,7 +171,7 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.chokedbroccoli.floret
+    Android: com.chokedbroccoli.hyperdream
   buildNumber:
     Standalone: 0
     VisionOS: 0
@@ -878,14 +878,14 @@ PlayerSettings:
   editorAssembliesCompatibilityLevel: 1
   m_RenderingPath: 1
   m_MobileRenderingPath: 1
-  metroPackageName: Floret
+  metroPackageName: HyperDream
   metroPackageVersion: 
   metroCertificatePath: 
   metroCertificatePassword: 
   metroCertificateSubject: 
   metroCertificateIssuer: 
   metroCertificateNotAfter: 0000000000000000
-  metroApplicationDescription: Floret
+  metroApplicationDescription: HyperDream
   wsaImages: {}
   metroTileShortName: 
   metroTileShowName: 0

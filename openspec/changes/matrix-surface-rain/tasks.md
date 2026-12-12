@@ -4,7 +4,7 @@ Scope: Matrix filter only. Do not edit other filters' scripts, shaders, scenes, 
 
 ## 1. Cleanup
 
-- [x] 1.1 Silhouette prototype discarded (`PersonDetector.cs`, `MatrixRain.cs`, `FloretMatrixRain.shader` back to `main`)
+- [x] 1.1 Silhouette prototype discarded (`PersonDetector.cs`, `MatrixRain.cs`, `HyperDreamMatrixRain.shader` back to `main`)
 
 ## 2. Depth plumbing (Matrix-owned)
 

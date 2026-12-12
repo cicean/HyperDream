@@ -1,4 +1,4 @@
-namespace Floret
+namespace HyperDream
 {
     /// <summary>How the Matrix filter lays its code on the real scene on a given headset.</summary>
     public enum MatrixSurfaceMode

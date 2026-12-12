@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>A set of thin lines drawn as one mesh (1 px lines): wire grids, the face mesh, small marks.</summary>
     class LineMesh

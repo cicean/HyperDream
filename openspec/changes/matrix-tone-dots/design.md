@@ -2,7 +2,7 @@
 
 ## Approach
 
-A per-pixel layer inside `Assets/Shaders/FloretMatrixRain.shader`, mixed with the existing surface look by a weight `wDots` in 0..1.
+A per-pixel layer inside `Assets/Shaders/HyperDreamMatrixRain.shader`, mixed with the existing surface look by a weight `wDots` in 0..1.
 
 ### Tone
 - `L` = luminance of the passthrough sample at the pixel (the shader already samples it for the rain's brightness).

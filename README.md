@@ -1,4 +1,4 @@
-# Floret
+# HyperDream
 
 A Meta Quest 3 app that shows your real surroundings through the headset cameras with a live filter on top, a bit like a
 phone camera filter but for the whole room. Made by Choked Broccoli Studio.
@@ -30,7 +30,7 @@ view into a **Minecraft world**.
 | Right controller **B** | Raw view on / off (to compare with the unfiltered picture) |
 | Left controller **X** | Debug readout on / off (frame rate, camera frame age, camera state, detector state) |
 
-The same numbers are written to the device log every few seconds (`[Floret] perf: ...`, `[Floret] detect: ...`).
+The same numbers are written to the device log every few seconds (`[HyperDream] perf: ...`, `[HyperDream] detect: ...`).
 
 ## Requirements
 
@@ -45,8 +45,8 @@ The same numbers are written to the device log every few seconds (`[Floret] perf
 2. Build the scene and the app from the command line (the editor must be closed):
 
    ```bash
-   Unity -batchmode -quit -projectPath . -executeMethod Floret.EditorTools.FloretSceneBuilder.CreateMainScene
-   Unity -batchmode -quit -projectPath . -executeMethod Floret.EditorTools.FloretSceneBuilder.BuildAndroid -floretApk Builds/Floret.apk
+   Unity -batchmode -quit -projectPath . -executeMethod HyperDream.EditorTools.HyperDreamSceneBuilder.CreateMainScene
+   Unity -batchmode -quit -projectPath . -executeMethod HyperDream.EditorTools.HyperDreamSceneBuilder.BuildAndroid -hyperdreamApk Builds/HyperDream.apk
    ```
 
    `CreateMainScene` rebuilds `Assets/Scenes/Main.unity`, the filters and the HUD from code, so the scene can always be
@@ -56,9 +56,9 @@ The same numbers are written to the device log every few seconds (`[Floret] perf
 3. Install and start it on the headset:
 
    ```bash
-   adb install -r Builds/Floret.apk
-   adb shell monkey -p com.chokedbroccoli.floret -c android.intent.category.LAUNCHER 1
-   adb logcat -s Unity:I | grep "\[Floret\]"
+   adb install -r Builds/HyperDream.apk
+   adb shell monkey -p com.chokedbroccoli.hyperdream -c android.intent.category.LAUNCHER 1
+   adb logcat -s Unity:I | grep "\[HyperDream\]"
    ```
 
    Accept the camera permission in the headset the first time.
@@ -103,12 +103,12 @@ openspec/           Specs, design and tasks for the change that built this MVP
 - `CameraAccessGate` asks for the headset camera permission and reports the state.
 - `CameraFrameDisplay` draws each eye's camera image on a quad placed from the camera intrinsics, and keeps it at the head
   pose of its frame so the picture does not swim when you turn.
-- The filter shaders (`FloretFilterGray`, `FloretFilterMinecraft`) restyle the image; the system passthrough layer gets the
+- The filter shaders (`HyperDreamFilterGray`, `HyperDreamFilterMinecraft`) restyle the image; the system passthrough layer gets the
   same look through its colour map.
 - `PersonDetector` runs the model a few layers per frame (so the frame rate holds), turns results into room-anchored boxes,
   and `DetectionTracker` keeps ids steady.
 
-Details and decisions are in [openspec/changes/floret-quest3-passthrough-filter-mvp](openspec/changes/floret-quest3-passthrough-filter-mvp).
+Details and decisions are in [openspec/changes/hyperdream-quest3-passthrough-filter-mvp](openspec/changes/hyperdream-quest3-passthrough-filter-mvp).
 
 ## Measured on a Quest 3
 

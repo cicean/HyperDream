@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>Shows a short message (the filter name) head-locked, then hides it.</summary>
     public class FilterToast : MonoBehaviour

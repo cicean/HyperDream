@@ -1,11 +1,11 @@
 using System;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// The Cuphead colour for the system passthrough as a 3D look-up table: every input RGB becomes one of the five
     /// flat vintage tones of <see cref="CupheadRamp"/> chosen by its brightness, tinted with a share of the input's own hue,
-    /// so the area outside the camera picture keeps real colour while staying flat and posterised. The Floret/CupheadToon
+    /// so the area outside the camera picture keeps real colour while staying flat and posterised. The HyperDream/CupheadToon
     /// shader does the same per pixel (keep them in step). Pure logic, no engine types.
     /// </summary>
     public static class CupheadLut

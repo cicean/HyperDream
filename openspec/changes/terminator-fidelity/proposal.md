@@ -25,7 +25,7 @@
 
 ## Impact
 
-- Code: new pure-logic `ContourTracer` and `SearchMode` in `Floret.Core`, `LineMesh`-based contour drawing replacing the mask-iso shader path, edge-map readback, `PersonDetector` scheduling, `LivingView` (mesh from landmarks), new `SearchHud`; tests.
+- Code: new pure-logic `ContourTracer` and `SearchMode` in `HyperDream.Core`, `LineMesh`-based contour drawing replacing the mask-iso shader path, edge-map readback, `PersonDetector` scheduling, `LivingView` (mesh from landmarks), new `SearchHud`; tests.
 - Models: one more ONNX (a face-landmark model, 1–2 MB) if question 1 below is answered yes; one more download and a conversion step.
 - Performance: must hold 66 fps; the contour work is a few hundred points per scanned target.
 

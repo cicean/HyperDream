@@ -150,7 +150,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d6391fb70311e484da819b27b8c2d26a, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.FilterAudio
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.FilterAudio
   controller: {fileID: 25473772}
   master: 0.6
   entryGain: 0.8
@@ -169,7 +169,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: d411bdfa2c5239c4c87bd1cf5b4ce141, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.AutoExposure
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.AutoExposure
   camera_: {fileID: 1649201593}
   interval: 0.25
   minGain: 0.5
@@ -186,7 +186,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 479d55257fc917548b865740e717db3b, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.LiveTuning
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.LiveTuning
 --- !u!114 &25473772
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -198,7 +198,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2cef2dcefa8638b43aee35dbc92c56f2, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.FilterController
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.FilterController
   filters:
   - {fileID: 11400000, guid: b1a9070dac11ba640b0ee71c955af966, type: 2}
   - {fileID: 11400000, guid: bb86b765c85c6ae4e89f03955a1ec2fd, type: 2}
@@ -503,7 +503,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 1bd79b34368631740a8a3edd4631883e, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.CameraFrameDisplay
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.CameraFrameDisplay
   leftCamera: {fileID: 1649201593}
   rightCamera: {fileID: 1412428233}
   leftQuad: {fileID: 659196061}
@@ -554,7 +554,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 23d970d943aa73941bb574412801d8af, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.FilterToast
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.FilterToast
   text: {fileID: 856163282}
   seconds: 1.5
 --- !u!102 &856163282
@@ -1112,7 +1112,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a3dbbaf4d85d0a24dace75f37fa83315, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.StatusLabel
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.StatusLabel
   text: {fileID: 1470471121}
 --- !u!102 &1470471121
 TextMesh:
@@ -1213,7 +1213,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f0ce8cd0d76559846a279e834a8e6ab0, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.PersonDetector
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.PersonDetector
   model: {fileID: 5022602860645237092, guid: 9b5481d2e98f3e4429af574b8be5f373, type: 3}
   poseModel: {fileID: 5022602860645237092, guid: b281063e1be8f664a8be6be46a17eef6, type: 3}
   fastModel: {fileID: 5022602860645237092, guid: 711a7d383b8ace045acf9182c9e91e0c, type: 3}
@@ -1338,7 +1338,7 @@ GameObject:
   - component: {fileID: 1898866333}
   - component: {fileID: 1898866332}
   m_Layer: 0
-  m_Name: Floret
+  m_Name: HyperDream
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1355,7 +1355,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 7f976f120d0470a4a86870b92faac944, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.CameraAccessGate
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.CameraAccessGate
 --- !u!4 &1898866333
 Transform:
   m_ObjectHideFlags: 0
@@ -1416,7 +1416,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: bd82e460a7eea04429d6d5161a373e03, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.DebugReadout
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.DebugReadout
   text: {fileID: 2014117326}
   camera_: {fileID: 1649201593}
   filters: {fileID: 25473772}

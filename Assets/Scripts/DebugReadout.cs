@@ -2,7 +2,7 @@ using System;
 using Meta.XR;
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Debug readout: frame rate, camera frame age (a measure of latency), camera state and a low-frame-rate flag.
@@ -59,7 +59,7 @@ namespace Floret
             if (Time.unscaledTime - lastLog > LogSeconds)
             {
                 lastLog = Time.unscaledTime;
-                Debug.Log($"[Floret] perf: fps {fps:F0}/{target:F0}{(lowFlag ? " LOW" : "")}, frame age {age}, " +
+                Debug.Log($"[HyperDream] perf: fps {fps:F0}/{target:F0}{(lowFlag ? " LOW" : "")}, frame age {age}, " +
                           $"camera {CameraAccessGate.State}, filter {(filters != null ? filters.CurrentName : "-")}");
             }
 

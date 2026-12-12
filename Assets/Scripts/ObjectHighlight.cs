@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// The scan presentation of the object being scanned, as in the reference clip: a thin white outline that flashes (dashed where occluded),
@@ -52,7 +52,7 @@ namespace Floret
             var n = pts.Length / 2;
             var loop = new System.Collections.Generic.List<(float x, float y)>(n);
             for (var i = 0; i < n; i++) loop.Add((pts[i * 2], pts[i * 2 + 1]));
-            var poly = Floret.ContourTracer.FitPolygon(loop, 0.025f, 28, false);
+            var poly = HyperDream.ContourTracer.FitPolygon(loop, 0.025f, 28, false);
             if (poly == null)
             {
                 poly = new System.Collections.Generic.List<(float x, float y)>();

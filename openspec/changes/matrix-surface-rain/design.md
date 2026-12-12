@@ -2,7 +2,7 @@
 
 ## Context
 
-Matrix today: the whole field is the system passthrough with a green colour ramp and adaptive exposure. That graded real picture is the **base layer and stays unchanged** (reference-street). On top of it sits `MatrixRain` (`Floret/MatrixRain` shader): an inside-out sphere around the head, working in yaw and tan(pitch); room-wide rain columns, camera-picture stipple and contour lines. It knows nothing about geometry, so the rain is a curtain in front of everything.
+Matrix today: the whole field is the system passthrough with a green colour ramp and adaptive exposure. That graded real picture is the **base layer and stays unchanged** (reference-street). On top of it sits `MatrixRain` (`HyperDream/MatrixRain` shader): an inside-out sphere around the head, working in yaw and tan(pitch); room-wide rain columns, camera-picture stipple and contour lines. It knows nothing about geometry, so the rain is a curtain in front of everything.
 
 The project already runs the Meta Depth API for another filter (package `com.unity.xr.meta-openxr`, OpenXR occlusion and session features, `USE_SCENE` in the manifest, an `EnvironmentDepthManager` in the scene, globals `_EnvironmentDepthTexture`, `_EnvironmentDepthReprojectionMatrices[2]`, `_EnvironmentDepthZBufferParams`). That infrastructure is reused read-only; its owner's code is not changed.
 
@@ -51,7 +51,7 @@ The wall tangent is `normalize(cross(up, n))` with the horizontal azimuth of `n`
 - Depth runs in the system compositor and the sampled depth can lag the head: edges may swim for a moment when the head turns fast.
 - Eye versus left-camera alignment: depth shapes and picture-based brightness can be off by a few pixels at near range.
 - Flow direction rules are an interpretation of the reference; `flowFacing` and the class thresholds exist so they can be changed without a rebuild.
-- A throwaway prototype of an earlier idea (rain inside object silhouettes) exists uncommitted in the working tree (`PersonDetector`, `MatrixRain`, `FloretMatrixRain`). It is superseded by this design and should be discarded, not merged.
+- A throwaway prototype of an earlier idea (rain inside object silhouettes) exists uncommitted in the working tree (`PersonDetector`, `MatrixRain`, `HyperDreamMatrixRain`). It is superseded by this design and should be discarded, not merged.
 
 ## Rejected / later
 

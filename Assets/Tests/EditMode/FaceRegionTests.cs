@@ -1,6 +1,6 @@
 using NUnit.Framework;
 
-namespace Floret.Tests
+namespace HyperDream.Tests
 {
     public class FaceRegionTests
     {

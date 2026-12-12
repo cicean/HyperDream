@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Draws the Terminator-vision HUD (see TerminatorHudModel for the content and timing): off-white text blocks that

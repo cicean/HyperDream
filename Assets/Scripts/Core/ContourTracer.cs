@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Turns a segmentation mask into one smooth closed line (the outline of a target) and keeps that line steady over time.

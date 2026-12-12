@@ -2,13 +2,13 @@
 
 ## 1. Look and filter plumbing
 
-- [x] 1.1 Add `GreenRamp` in `Floret.Core` with edit-mode tests
+- [x] 1.1 Add `GreenRamp` in `HyperDream.Core` with edit-mode tests
 - [x] 1.2 Add `RampKind` to `FilterDefinition` (rename `useRedRamp` to `useRamp`); `FilterController` builds the colour map by kind
 - [x] 1.3 `CameraFrameDisplay.LeftCamera`
 
 ## 2. Rain and scene code
 
-- [x] 2.1 Shader `Floret/MatrixRain`: rain (mosaic front, 0/1 back), reveal, pole fade, rain brightness from the scene
+- [x] 2.1 Shader `HyperDream/MatrixRain`: rain (mosaic front, 0/1 back), reveal, pole fade, rain brightness from the scene
 - [x] 2.2 `MatrixRain` component (inside-out sphere following the head position; reveal over 2 s; camera texture, capture rotation and intrinsics)
 - [x] 2.3 Scene builder: overlay prefab and filter asset (Matrix); list order HUD, Matrix, Pixel art
 - [x] 2.4 First device test showed a white box of 0/1 over a person; removed all person-specific drawing (shader, component, detector hooks, `RainRegion`)

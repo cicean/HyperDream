@@ -34,7 +34,7 @@ Three gaps are named by the user and are the core of this change:
 
 ## Impact
 
-- Code: `ScanQueue` (ordering, living-thing flows), `PersonDetector` (near/far, motion, head and body regions from the mask), new `BodyGrid` and `FaceMesh` presentation components with their pure-logic models in `Floret.Core`, `TerminatorHud` (new pages, animated compass, `✱`, `■`), shaders for the wire grid and the mesh; edit-mode tests.
+- Code: `ScanQueue` (ordering, living-thing flows), `PersonDetector` (near/far, motion, head and body regions from the mask), new `BodyGrid` and `FaceMesh` presentation components with their pure-logic models in `HyperDream.Core`, `TerminatorHud` (new pages, animated compass, `✱`, `■`), shaders for the wire grid and the mesh; edit-mode tests.
 - Models: the person segmentation mask from `yolo11n-seg-416` is reused. Body-part placement needs either a pose model (`yolo11n-pose`, about 6 MB of weights, one more download and export) or a rule based on the mask and box (see design, question 2).
 - Performance: must hold 66 fps. Detection is now about 390 ms per run at 416 px; a pose model would add to that, so it runs only when a living thing is being scanned.
 - Privacy: unchanged.

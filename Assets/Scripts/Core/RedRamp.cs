@@ -1,15 +1,15 @@
 using System;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// The Terminator-vision colour ramp: luminance 0..1 to red monochrome (black, dark red, saturated red,
     /// pink-white highlights). One source of truth: the periphery colour map is built from it, and the shader
-    /// (FloretRamp.cginc) uses the same key colours. Pure logic, no engine types.
+    /// (HyperDreamRamp.cginc) uses the same key colours. Pure logic, no engine types.
     /// </summary>
     public static class RedRamp
     {
-        // Keep in sync with Assets/Shaders/FloretRamp.cginc.
+        // Keep in sync with Assets/Shaders/HyperDreamRamp.cginc.
         static readonly float[] Stops = { 0f, 0.25f, 0.55f, 0.8f, 1f };
         static readonly float[][] Colors =
         {

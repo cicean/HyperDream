@@ -1,6 +1,6 @@
 using System;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// The Matrix colour ramp: luminance 0..1 to green monochrome (black, deep green, saturated green, yellow-green

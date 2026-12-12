@@ -1,19 +1,19 @@
 using Meta.XR;
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Full-view overlay for the Cuphead filter (1930s hand-drawn cartoon). An inside-out sphere (2 m radius) around the
     /// head follows the head's position but not its rotation, so the room-fixed paper texture does not swim. The left
-    /// camera image is passed to the Floret/CupheadToon shader with the pose it was captured at and the intrinsics, so
+    /// camera image is passed to the HyperDream/CupheadToon shader with the pose it was captured at and the intrinsics, so
     /// each pixel can look up the real scene in its direction. The shader redraws it with flat cel fills, ink outlines,
     /// paper texture and old-film effects; this component also drives the stepped "boil" clock (about 12 Hz).
     /// Privacy: the camera image only goes to the GPU shader; nothing is stored or sent.
     /// </summary>
     public class CupheadToon : MonoBehaviour
     {
-        [Tooltip("Material with shader Floret/CupheadToon; instanced so each filter keeps its own settings.")]
+        [Tooltip("Material with shader HyperDream/CupheadToon; instanced so each filter keeps its own settings.")]
         [SerializeField] Material template;
         [SerializeField] float radius = 2f;
         [SerializeField] float revealSeconds = 1.5f;

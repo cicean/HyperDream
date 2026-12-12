@@ -1,4 +1,4 @@
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Stepped clock for the "boil" of hand-drawn animation: outlines, texture and grain are re-drawn a fixed number of

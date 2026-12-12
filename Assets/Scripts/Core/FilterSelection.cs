@@ -1,4 +1,4 @@
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Which filter is active and whether the raw (unfiltered) view is showing. Pure logic, no Unity objects,

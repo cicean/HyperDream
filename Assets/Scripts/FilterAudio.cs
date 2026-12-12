@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Sound for switching filters: an entry sound when a filter is switched in, and a quiet ambient loop while it stays on
@@ -15,7 +15,7 @@ namespace Floret
         [SerializeField] float entryGain = 0.8f, ambientGain = 0.35f, musicGain = 0.7f;
         [SerializeField] float fadeOutSeconds = 0.3f, fadeInSeconds = 0.8f;
 
-        const string MutePref = "floret.mute";
+        const string MutePref = "hyperdream.mute";
         public static bool Muted { get; private set; }
 
         AudioSource entry;

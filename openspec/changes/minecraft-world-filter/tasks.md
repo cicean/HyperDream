@@ -14,7 +14,7 @@
 
 ## 3. Voxel world
 
-- [x] 3.1 Shader `Floret/MinecraftWorld`: depth reconstruction along the eye ray, voxel cell and ray-box hit, face and face coordinates
+- [x] 3.1 Shader `HyperDream/MinecraftWorld`: depth reconstruction along the eye ray, voxel cell and ray-box hit, face and face coordinates
 - [x] 3.2 Colour: camera projection from the capture pose and position, palette snap, light steps, glass, face shading, texture, edges, fallback far wall
 - [x] 3.3 `MinecraftWorld` component: depth manager on/off, scene permission request, camera position, tune.json keys
 - [x] 3.4 Scene builder: overlay without detection; remove old shaders and attachments; filter asset without detection

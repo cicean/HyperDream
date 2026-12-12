@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>Which presentation a living thing (person or animal) gets while it is scanned.</summary>
     public enum LivingMode { None, Body, Head }

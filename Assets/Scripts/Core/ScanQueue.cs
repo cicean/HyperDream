@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Scans the detected targets (objects, people, animals) one after another, like the reference clip: the target

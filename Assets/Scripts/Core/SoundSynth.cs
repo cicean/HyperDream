@@ -1,6 +1,6 @@
 using System;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Generates the filter sounds as mono float buffers (44.1 kHz): no audio files, no engine types, deterministic by seed.

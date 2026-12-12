@@ -10,7 +10,7 @@ Scope: Matrix filter only. Do not edit other filters' scripts, shaders, scenes, 
 ## 2. Where and blend
 - [ ] 2.1 `miss` from invalid or unstable depth, `near` from distance; `wDots` smoothed in screen space
 - [ ] 2.2 Multiply the surface code and strand weights by `1 - wDots`; keep structure lines unchanged
-- [ ] 2.3 Tunables `dotGain`, `toneGamma`, `dotCell`, `dotNearA`, `dotNearB`, `dotContrast` in the existing table and `FloretMatrixRain.mat`
+- [ ] 2.3 Tunables `dotGain`, `toneGamma`, `dotCell`, `dotNearA`, `dotNearB`, `dotContrast` in the existing table and `HyperDreamMatrixRain.mat`
 
 ## 3. Device checks (Quest 3, phone-cast recording)
 - [ ] 3.1 Person at 0.5, 1 and 1.5 m: face form readable, no code on the figure, no halo or box

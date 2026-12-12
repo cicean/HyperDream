@@ -1,7 +1,7 @@
 using NUnit.Framework;
 using System.Collections.Generic;
 
-namespace Floret.Tests
+namespace HyperDream.Tests
 {
     public class CupheadRampTests
     {

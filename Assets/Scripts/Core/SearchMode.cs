@@ -1,6 +1,6 @@
 using System;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// The searching state of the film (59.4-60.2 s): nothing is acquired, so a translucent grey disc with a cross hops over

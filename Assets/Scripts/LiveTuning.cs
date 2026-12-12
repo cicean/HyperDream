@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Development aid: reads tune.json from the app's files folder twice a second and exposes the numbers, so the look
@@ -26,7 +26,7 @@ namespace Floret
         void Awake()
         {
             path = Path.Combine(Application.persistentDataPath, "tune.json");
-            Debug.Log("[Floret] tuning file: " + path);
+            Debug.Log("[HyperDream] tuning file: " + path);
         }
 
         void Update()
@@ -37,7 +37,7 @@ namespace Floret
             {
                 if (!File.Exists(path))
                 {
-                    if (values.Count > 0) { values = new Dictionary<string, float>(); Version++; Debug.Log("[Floret] tuning cleared"); }
+                    if (values.Count > 0) { values = new Dictionary<string, float>(); Version++; Debug.Log("[HyperDream] tuning cleared"); }
                     return;
                 }
                 var written = File.GetLastWriteTimeUtc(path);
@@ -45,11 +45,11 @@ namespace Floret
                 lastWrite = written;
                 values = TuningParser.Parse(File.ReadAllText(path));
                 Version++;
-                Debug.Log("[Floret] tuning: " + string.Join(", ", values));
+                Debug.Log("[HyperDream] tuning: " + string.Join(", ", values));
             }
             catch (Exception e)
             {
-                Debug.LogWarning("[Floret] tuning read failed: " + e.Message);
+                Debug.LogWarning("[HyperDream] tuning read failed: " + e.Message);
             }
         }
     }

@@ -1,6 +1,6 @@
 using System;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Estimates where a person's face is from their detected body box, as an ellipse in the Matrix shader's own

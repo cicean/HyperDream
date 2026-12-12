@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Minecraft stand-ins for detected objects. Every person and object the detector tracks (COCO classes: laptop, tv,
@@ -11,7 +11,7 @@ namespace Floret
     /// </summary>
     public class MinecraftObjects : MonoBehaviour
     {
-        [Tooltip("Material with shader Floret/MinecraftBlock.")]
+        [Tooltip("Material with shader HyperDream/MinecraftBlock.")]
         [SerializeField] Material blockMaterial;
         [Tooltip("Cubes along the longer side of an object.")]
         [SerializeField, Range(6, 16)] int cubesAcross = 12;

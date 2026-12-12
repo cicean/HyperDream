@@ -35,7 +35,7 @@ The clip also has the typewriter/teletype sound as text types in. Today the HUD 
 
 ## Impact
 
-- Code: `PersonDetector` (keep non-person classes, expose per-object boxes), new `ObjectHighlight` component driven by a scan queue in `Floret.Core` (replaces the gaze-dwell logic), outline shader `Floret/ObjectOutline` (adds the occlusion-dashed mode), new `HudTypeSound` (procedural `AudioClip`), edits to `TerminatorHud` (fire the sound on reveal), `FloretSceneBuilder`; edit-mode tests.
+- Code: `PersonDetector` (keep non-person classes, expose per-object boxes), new `ObjectHighlight` component driven by a scan queue in `HyperDream.Core` (replaces the gaze-dwell logic), outline shader `HyperDream/ObjectOutline` (adds the occlusion-dashed mode), new `HudTypeSound` (procedural `AudioClip`), edits to `TerminatorHud` (fire the sound on reveal), `HyperDreamSceneBuilder`; edit-mode tests.
 - Model: `Assets/Models/yolo11n-320.onnx` is box-only, so a true silhouette needs either a segmentation model (yolo11n-seg, +mask head, more GPU work) or an image-based contour; see design.
 - Performance: must keep ≥ 66 fps with detection running; outline work happens on a small crop only.
 - Privacy: unchanged; the crop is processed on the GPU, nothing stored or sent.

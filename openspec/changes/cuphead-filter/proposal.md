@@ -38,7 +38,7 @@ Request: the whole view (not just objects) is turned into this animated, texture
 
 ## Impact
 
-- Code: new shader `Floret/CupheadToon`, new component `CupheadToon` (camera image, capture pose and intrinsics to the shader, reveal, tune.json keys), scene builder entries (overlay prefab, material, `Assets/Filters/Cuphead.asset`, fourth slot in `FilterController.filters`), tests for any pure helper (boil clock).
+- Code: new shader `HyperDream/CupheadToon`, new component `CupheadToon` (camera image, capture pose and intrinsics to the shader, reveal, tune.json keys), scene builder entries (overlay prefab, material, `Assets/Filters/Cuphead.asset`, fourth slot in `FilterController.filters`), tests for any pure helper (boil clock).
 - Reuses: `CameraFrameDisplay`, the Matrix/Minecraft scene lookup maths, `LiveTuning`, `FilterDefinition` periphery settings.
 - Docs: README, CHANGELOG.
 - Performance: one full-view fragment pass, about 9 camera taps (centre, four for flattening, four for edges) and cheap noise; must hold 66 fps (the Matrix pass is comparable).

@@ -3,18 +3,18 @@ using Meta.XR.EnvironmentDepth;
 using UnityEngine.Android;
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Full-view overlay for the Minecraft filter. An inside-out sphere (2 m radius) around the head follows the head's
     /// position but not its rotation, so the cube tiling stays fixed to the room's directions. The left camera image is
-    /// passed to the Floret/MinecraftWorld shader together with the pose it was captured at and the intrinsics, so each
+    /// passed to the HyperDream/MinecraftWorld shader together with the pose it was captured at and the intrinsics, so each
     /// cube can take its colour from the picture in its direction. Cubes switch on one after another over `revealSeconds`.
     /// Privacy: the camera image only goes to the GPU shader; nothing is stored or sent.
     /// </summary>
     public class MinecraftWorld : MonoBehaviour
     {
-        [Tooltip("Material with shader Floret/MinecraftWorld; instanced so each filter keeps its own settings.")]
+        [Tooltip("Material with shader HyperDream/MinecraftWorld; instanced so each filter keeps its own settings.")]
         [SerializeField] Material template;
         [SerializeField] float radius = 2f;
         [SerializeField] float revealSeconds = 2f;
@@ -64,7 +64,7 @@ namespace Floret
             if (!Permission.HasUserAuthorizedPermission(OVRPermissionsRequester.ScenePermission))
                 Permission.RequestUserPermission(OVRPermissionsRequester.ScenePermission);
             if (depth != null) depth.enabled = true;
-            else Debug.LogWarning("[Floret] Minecraft: no EnvironmentDepthManager in the scene; cubes use a flat far wall.");
+            else Debug.LogWarning("[HyperDream] Minecraft: no EnvironmentDepthManager in the scene; cubes use a flat far wall.");
             material.SetFloat("_DepthOn", 0f);
             for (var i = 0; i < Tunables.Length; i++) defaults[i] = material.GetFloat(Tunables[i].property);
             material.SetFloat("_Reveal", 0f);
@@ -108,7 +108,7 @@ namespace Floret
                         : "Minecraft: waiting for depth...", 5f);
                     noticeAt = Time.unscaledTime + 20f;
                 }
-                Debug.Log($"[Floret] depth: manager={(depth != null)} supported={EnvironmentDepthManager.IsSupported} enabled={(depth != null && depth.enabled)} available={(depth != null && depth.IsDepthAvailable)} permission={Permission.HasUserAuthorizedPermission(OVRPermissionsRequester.ScenePermission)} scene={material.GetFloat("_SceneOn")}");
+                Debug.Log($"[HyperDream] depth: manager={(depth != null)} supported={EnvironmentDepthManager.IsSupported} enabled={(depth != null && depth.enabled)} available={(depth != null && depth.IsDepthAvailable)} permission={Permission.HasUserAuthorizedPermission(OVRPermissionsRequester.ScenePermission)} scene={material.GetFloat("_SceneOn")}");
             }
             UpdateScene();
 

@@ -12,7 +12,7 @@ The Cuphead look is a 2D image-space effect (no geometry needed), so it is close
 ## Decisions
 
 **1. Overlay = inside-out sphere + camera lookup (the MatrixRain pattern), opaque inside the camera view.**
-New component `CupheadToon` copies `MatrixRain`'s scene plumbing (left camera texture, inverse capture rotation `_CamRot`, intrinsics `_CamA`, `_SceneOn`, reveal). Shader `Floret/CupheadToon` runs per pixel on the sphere: the pixel's room direction is mapped to a camera UV, and the shader redraws the picture there. Inside the camera's view the output is opaque; over the picture's border it fades to transparent so the periphery below shows (decision 7).
+New component `CupheadToon` copies `MatrixRain`'s scene plumbing (left camera texture, inverse capture rotation `_CamRot`, intrinsics `_CamA`, `_SceneOn`, reveal). Shader `HyperDream/CupheadToon` runs per pixel on the sphere: the pixel's room direction is mapped to a camera UV, and the shader redraws the picture there. Inside the camera's view the output is opaque; over the picture's border it fades to transparent so the periphery below shows (decision 7).
 - Alternative rejected: a screen-space post effect. XR passthrough layers are composited by the system; the app cannot post-process them.
 
 **2. Cel fills: flatten, then posterise.**
@@ -31,7 +31,7 @@ Procedural: two octaves of value noise plus fine hash grain, computed from the r
 Grain, dust, scratches and flicker belong to the "film", not to the room, so they are computed from the pixel's view-space position (head-locked). Scratches: 1 to 3 thin vertical lines per boil step at random x, bright or dark, low alpha. Dust: sparse hash blobs. Flicker: global brightness multiplier from a smooth random of time (about +-4%). Vignette: darken and warm toward the edge of the field of view.
 
 **6. Boil.**
-A boil clock `floor(time * 12)` (pure function in `Floret.Core`, tested) seeds the line wobble (UV displacement of the edge lookup by up to ~1 camera pixel and the line noise), the paper-brush noise offset and the grain. Fills are **not** displaced, so objects stay put; only lines and texture re-draw.
+A boil clock `floor(time * 12)` (pure function in `HyperDream.Core`, tested) seeds the line wobble (UV displacement of the edge lookup by up to ~1 camera pixel and the line noise), the paper-brush noise offset and the grain. Fills are **not** displaced, so objects stay put; only lines and texture re-draw.
 
 **7. Periphery and entering effect.**
 `FilterDefinition`: `stylePeriphery = true`, saturation about -0.5, brightness slightly down, contrast low, `useRamp = false`, `systemPassthroughOnly = false` (the overlay supplies the main picture; this is the Matrix/Minecraft arrangement, whichever the scene builder already uses for Minecraft). `autoExposure` on. Entering: `_Reveal` 0 to 1 over 1.5 s as a noise-edged wipe growing from the view's centre (reads as ink spreading); until the camera picture is usable nothing is drawn.
@@ -40,7 +40,7 @@ A boil clock `floor(time * 12)` (pure function in `Floret.Core`, tested) seeds t
 `CupheadToon` exposes tune.json keys (`bands`, `sat`, `lineGain`, `lineLo`, `lineHi`, `lineWidth`, `paper`, `grain`, `scratch`, `vignette`, `flicker`, `boilHz`) mapped to shader properties, like `MinecraftWorld.Tunables`. Final values are baked into the shader defaults after device tuning.
 
 **9. Wiring.**
-`FloretSceneBuilder` builds the overlay prefab (`CupheadOverlay`), material from `Floret/CupheadToon`, filter asset `Assets/Filters/Cuphead.asset` (like `MinecraftFilterAsset`), and puts it in slot 4 of `FilterController.filters`. `FilterSelection` already takes any count. HUD remains the launch filter.
+`HyperDreamSceneBuilder` builds the overlay prefab (`CupheadOverlay`), material from `HyperDream/CupheadToon`, filter asset `Assets/Filters/Cuphead.asset` (like `MinecraftFilterAsset`), and puts it in slot 4 of `FilterController.filters`. `FilterSelection` already takes any count. HUD remains the launch filter.
 
 ## Risks / Trade-offs
 

@@ -1,6 +1,6 @@
 using System;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// The Cuphead colour ramp for the system passthrough colour map: luminance 0..1 to five flat, faded vintage tones

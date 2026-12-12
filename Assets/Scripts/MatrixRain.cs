@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Android;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Falling-code overlay for the Matrix filter. Builds an inside-out sphere (2 m radius) around the head that
@@ -13,7 +13,7 @@ namespace Floret
     /// the head sweeps across it. Columns start raining one after another over `revealSeconds` when the filter is
     /// selected (the entering effect).
     ///
-    /// Scene interaction, all done in the Floret/MatrixRain shader (no person-specific drawing: every object gets the effect):
+    /// Scene interaction, all done in the HyperDream/MatrixRain shader (no person-specific drawing: every object gets the effect):
     ///  - the left camera image is passed in with the pose it was taken at, so the shader can look up how bright the
     ///    world is in the direction of each glyph cell (bright windows and lights make bolder code);
     ///  - the same lookup draws the whole picture as code (people and objects alike): a glyph mosaic whose density and
@@ -28,7 +28,7 @@ namespace Floret
     /// </summary>
     public class MatrixRain : MonoBehaviour
     {
-        [Tooltip("Material with shader Floret/MatrixRain; instanced so each filter keeps its own settings.")]
+        [Tooltip("Material with shader HyperDream/MatrixRain; instanced so each filter keeps its own settings.")]
         [SerializeField] Material template;
         [SerializeField] float radius = 2f;
         [SerializeField] float revealSeconds = 2.5f;
@@ -104,7 +104,7 @@ namespace Floret
                 if (!Permission.HasUserAuthorizedPermission(OVRPermissionsRequester.ScenePermission))
                     Permission.RequestUserPermission(OVRPermissionsRequester.ScenePermission);
                 if (depth != null) depth.enabled = true;
-                else Debug.LogWarning("[Floret] Matrix: no EnvironmentDepthManager in the scene; nothing can be drawn.");
+                else Debug.LogWarning("[HyperDream] Matrix: no EnvironmentDepthManager in the scene; nothing can be drawn.");
             }
             material.SetFloat("_DepthOn", 0f);
             material.SetFloat("_SilCount", 0f);
@@ -161,7 +161,7 @@ namespace Floret
             if (Time.unscaledTime >= nextLog)
             {
                 nextLog = Time.unscaledTime + 5f;
-                Debug.Log("[Floret] matrix depth: ready=" + ready + " mgr=" + (depth != null) + " enabled=" + (depth != null && depth.enabled) + " avail=" + (depth != null && depth.IsDepthAvailable) + " tex=" + (Shader.GetGlobalTexture(DepthTextureId) != null));
+                Debug.Log("[HyperDream] matrix depth: ready=" + ready + " mgr=" + (depth != null) + " enabled=" + (depth != null && depth.enabled) + " avail=" + (depth != null && depth.IsDepthAvailable) + " tex=" + (Shader.GetGlobalTexture(DepthTextureId) != null));
             }
             if (ready)
             {

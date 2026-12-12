@@ -44,7 +44,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9d459158d6d0f274aa6fad70a752a0c0, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.TerminatorHud
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.TerminatorHud
   distance: 0.9
   seed: 7
   bodySize: 0.0042
@@ -59,6 +59,6 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f2a14342fbad60e47880b80db73e5b44, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.HudTypeSound
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.HudTypeSound
   volume: 0.25
   clickOverride: []

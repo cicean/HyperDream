@@ -43,7 +43,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4f2ab28788bb58341ab7e3d3e8236fbb, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.CupheadToon
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.CupheadToon
   template: {fileID: 2100000, guid: 3dba7ca627eaf5240bb89f10ccd46ad0, type: 2}
   radius: 2
   revealSeconds: 1.5

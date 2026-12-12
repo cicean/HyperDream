@@ -39,6 +39,6 @@ Direction from the user: add Matrix movie-style music/sound effects (using the r
 
 ## Impact
 
-- Code: `FilterAudio` component (listens for filter changes, owns pooled `AudioSource`s and crossfade), pure DSP generators in `Floret.Core` (`SoundSynth`: drone, noise build, pop, piano note, sweep; tested for length, peak ≤ 1, not silent, deterministic), `FilterDefinition` gets `entryClip`, `ambientClip`, `entryProfile`/`ambientProfile`; `FilterController` raises a filter-changed event; `HudTypeSound` shares the mute; `FloretSceneBuilder` adds the component and sets the profiles; edit-mode tests.
+- Code: `FilterAudio` component (listens for filter changes, owns pooled `AudioSource`s and crossfade), pure DSP generators in `HyperDream.Core` (`SoundSynth`: drone, noise build, pop, piano note, sweep; tested for length, peak ≤ 1, not silent, deterministic), `FilterDefinition` gets `entryClip`, `ambientClip`, `entryProfile`/`ambientProfile`; `FilterController` raises a filter-changed event; `HudTypeSound` shares the mute; `HyperDreamSceneBuilder` adds the component and sets the profiles; edit-mode tests.
 - Performance: synthesis once at start-up (about 20 s of mono audio, under 2 MB), no per-frame cost.
 - Privacy: no microphone, nothing recorded or sent.

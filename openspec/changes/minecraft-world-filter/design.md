@@ -24,7 +24,7 @@ Hue snaps to the nearest of 15 brightness-normalised palette colours with `_Keep
 **6. Detection models dropped from this filter.**
 The detector stand-ins (`MinecraftObjects`, `BlockSprites`, `MinecraftBlock` shader) stay in the project but are not attached; detection is off in this filter (saves GPU for depth).
 
-**7. Setup.** `FloretProjectSetup.AddDepthPackage` adds the package; `EnableDepth` enables AROcclusion and ARSession OpenXR features and `sceneSupport = Required`; the manifest gets `USE_SCENE`. Both run in batch mode before the build.
+**7. Setup.** `HyperDreamProjectSetup.AddDepthPackage` adds the package; `EnableDepth` enables AROcclusion and ARSession OpenXR features and `sceneSupport = Required`; the manifest gets `USE_SCENE`. Both run in batch mode before the build.
 
 ## Risks / Trade-offs
 
@@ -40,4 +40,4 @@ The detector stand-ins (`MinecraftObjects`, `BlockSprites`, `MinecraftBlock` sha
 
 **10. Texel colour (recognisability).** After the first depth test the cubes were recognisable as shapes but not as things (laptop vs microwave): one average colour per cube. Each face is now 8x8 texels and every texel samples the camera at its own world point on the face (one tap, projected from the camera position); the default cube size is 6 cm and `_Keep` 0.93 so the palette only tints. Research: the game's block textures are 16x16 pixels per face and "Faithful"-style packs keep structure and add detail, so the cube carries a small picture of what is there. On device the room (kitchen island, oven door, plant, paintings, windows, floor) reads clearly as 3D cubes.
 
-**11. Permission notice and measurements.** Frame rate on Quest 3 with the filter active: 72 of 72 fps in every 4 s window over about 35 s (the readout line `[Floret] perf`). Without the scene permission the cubes sit on the flat far wall (a fine mosaic of the scene, still readable); `MinecraftWorld` then shows a toast naming the reason and repeats it every 20 s until depth is ready. The system's own dialog is requested at filter start; if the wearer denies it with "don't ask again", the toast tells them to allow it in the app's permissions.
+**11. Permission notice and measurements.** Frame rate on Quest 3 with the filter active: 72 of 72 fps in every 4 s window over about 35 s (the readout line `[HyperDream] perf`). Without the scene permission the cubes sit on the flat far wall (a fine mosaic of the scene, still readable); `MinecraftWorld` then shows a toast naming the reason and repeats it every 20 s until depth is ready. The system's own dialog is requested at filter start; if the wearer denies it with "don't ask again", the toast tells them to allow it in the app's permissions.

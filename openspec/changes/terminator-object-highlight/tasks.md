@@ -5,7 +5,7 @@
 - [x] 1.1 Detector outputs a second, object-only result (all classes except person and animals) with class id; classes are carried by index through a second `DetectionTracker` (no change to `TrackedBox`)
 - [x] 1.2 Route person tracks to `TargetBox`, other classes to a new object list exposed by `PersonDetector`
 
-## 2. Scan logic (pure, in `Floret.Core`)
+## 2. Scan logic (pure, in `HyperDream.Core`)
 
 - [x] 2.1 `GazeScan` (first version: gaze dwell on one object); superseded by 2.3, remove or reduce once 2.3 lands
 - [x] 2.2 `ObjectNames`: class → clip-style name, stable `MODEL` number and table values per track id; tests
@@ -13,7 +13,7 @@
 
 ## 3. Outline (Tier A: image contour)
 
-- [x] 3.1 Shader `Floret/ObjectOutline`: blur + Sobel on the box crop, inside-ellipse mask, solid/dashed by edge strength, radial draw-on, fade
+- [x] 3.1 Shader `HyperDream/ObjectOutline`: blur + Sobel on the box crop, inside-ellipse mask, solid/dashed by edge strength, radial draw-on, fade
 - [x] 3.2 `ObjectHighlight` component: places the outline quad on the scanned object in room space with follow/lead smoothing; hides when no camera texture (first version, driven by `GazeScan`)
 - [x] 3.3 Re-drive `ObjectHighlight` from `ScanQueue`; outline timeline: traced over 0.8 s with a bright pen point, hold 0.35 s, fade 0.25 s (slowed from the clip so the drawing can be seen)
 - [ ] 3.4 Occlusion dashes (done: fallback with nearer-box overlap in `ObjectOutline` + `PersonDetector`; open: environment-depth input): shader input for environment depth; dashed where scene depth is more than 0.25 m nearer than the object's median depth; fallback to edge strength + nearer-box overlap when depth is not ready; enable depth only while scanning in the Terminator filter
@@ -34,5 +34,5 @@
 
 ## 6. Wrap-up
 
-- [x] 6.1 Add components to `FloretSceneBuilder`, rebuild the scene, run edit-mode tests
+- [x] 6.1 Add components to `HyperDreamSceneBuilder`, rebuild the scene, run edit-mode tests
 - [ ] 6.2 Device check of the whole clip sequence (3–8 s of the clip is the target look); update CHANGELOG

@@ -1,6 +1,6 @@
 # Tasks
 
-## 1. Sound generation (pure, in `Floret.Core`)
+## 1. Sound generation (pure, in `HyperDream.Core`)
 
 - [x] 1.1 `SoundSynth`: drone, band-passed rising noise, sub hit, piano-like note, pop, sweep, blip helpers with seeded randomness
 - [x] 1.2 Compose `MatrixEntry`, `MatrixAmbient`, `MinecraftEntry`, `MinecraftAmbient`, `HudEntry`
@@ -15,7 +15,7 @@
 
 ## 3. Wiring
 
-- [x] 3.1 `FloretSceneBuilder`: add `FilterAudio`, set profiles on HUD, Matrix and Minecraft assets; regenerate the scene
+- [x] 3.1 `HyperDreamSceneBuilder`: add `FilterAudio`, set profiles on HUD, Matrix and Minecraft assets; regenerate the scene
 - [x] 3.2 Edit-mode tests pass (50/50); Quest build still to do
 
 ## 4. Device tuning

@@ -1,13 +1,13 @@
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>One selectable filter: how to draw the camera feed, the matching look for the periphery, and an optional overlay.</summary>
     public enum RampKind { Red, Green, Cuphead }
 
     public enum SoundProfile { None, Hud, Matrix, Minecraft, Cuphead }
 
-    [CreateAssetMenu(menuName = "Floret/Filter", fileName = "Filter")]
+    [CreateAssetMenu(menuName = "HyperDream/Filter", fileName = "Filter")]
     public class FilterDefinition : ScriptableObject
     {
         public string displayName = "Filter";
@@ -23,7 +23,7 @@ namespace Floret
         [Range(-1f, 1f)] public float peripherySaturation = -1f;
 
         [Header("Colour ramp (Terminator red / Matrix green)")]
-        [Tooltip("Colour the system passthrough with the ramp (Floret.RedRamp or Floret.GreenRamp) instead of brightness/contrast/saturation, so it matches the feed shader.")]
+        [Tooltip("Colour the system passthrough with the ramp (HyperDream.RedRamp or HyperDream.GreenRamp) instead of brightness/contrast/saturation, so it matches the feed shader.")]
         public bool useRamp;
         public RampKind rampKind;
         [Range(-1f, 1f)] public float rampContrast = 0.25f;

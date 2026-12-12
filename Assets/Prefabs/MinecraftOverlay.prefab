@@ -43,7 +43,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 38d0668951e371a4380f9aa7af4e9181, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Floret.MinecraftWorld
+  m_EditorClassIdentifier: Assembly-CSharp::HyperDream.MinecraftWorld
   template: {fileID: 2100000, guid: 7c43dde7b733e9f4d88af844a62924c7, type: 2}
   radius: 2
   revealSeconds: 2

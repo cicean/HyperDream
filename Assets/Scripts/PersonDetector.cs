@@ -3,7 +3,7 @@ using Meta.XR;
 using Unity.InferenceEngine;
 using UnityEngine;
 
-namespace Floret
+namespace HyperDream
 {
     /// <summary>
     /// Finds people in the camera image with a small on-device model (YOLO11n) a few times per second and
@@ -21,9 +21,9 @@ namespace Floret
         [SerializeField] ModelAsset fastModel;
         [SerializeField] Material letterboxMaterial;
         [SerializeField] Material boxMaterial;
-        [Tooltip("Template for the zoom box inside each target (shader Floret/ZoomCrop).")]
+        [Tooltip("Template for the zoom box inside each target (shader HyperDream/ZoomCrop).")]
         [SerializeField] Material zoomMaterial;
-        [Tooltip("Template for the white object outline (shader Floret/ObjectOutline).")]
+        [Tooltip("Template for the white object outline (shader HyperDream/ObjectOutline).")]
         [SerializeField] Material outlineMaterial;
         [SerializeField, Range(0f, 1f)] float objectScoreThreshold = 0.08f;   // low: unknown things land on the nearest COCO class, so more of the scene gets scanned
         [SerializeField] PassthroughCameraAccess camera_;
@@ -391,7 +391,7 @@ namespace Floret
                 {
                     var ids = "";
                     foreach (var t in tracker.Tracks) ids += " " + t.Id;
-                    Debug.Log($"[Floret] detect: head turned {turned:F1} deg during a {(Time.realtimeSinceStartup - started) * 1000f:F0} ms run, {found.Count} person, ids{ids}");
+                    Debug.Log($"[HyperDream] detect: head turned {turned:F1} deg during a {(Time.realtimeSinceStartup - started) * 1000f:F0} ms run, {found.Count} person, ids{ids}");
                 }
 
                 // Log when the count changes and every few seconds, with how long one detection took.
@@ -410,13 +410,13 @@ namespace Floret
                         objectList += " " + ObjectScan.Name(objectClassIds[k]) + ":" + foundObjects[k].score.ToString("F2") + "@" + (foundObjects[k].x + foundObjects[k].w / 2).ToString("F2") + "," + (foundObjects[k].y + foundObjects[k].h / 2).ToString("F2");
                     var livingList = "";
                     foreach (var kv in targets) livingList += " #" + kv.Key + ":" + kv.Value.State.Mode + "/h" + kv.Value.View.height.ToString("F2") + (kv.Value.State.Near ? "/near" : "") + (kv.Value.State.Moving ? "/moving" : "") + (kv.Value.State.Confirmed ? "/ok" : "/new") + (kv.Value.State.HeadDetail ? "" : "/nohead");
-                    Debug.Log($"[Floret] detect: {found.Count} person (best {best:F2}) living [{livingList} ] scan={scan.Current} mode={scanMode}, {foundObjects.Count} objects [{objectList} ], contours ok={traceSuccesses} failed={traceFailures}, {ms:F0} ms per run, {fps:F0} fps");
+                    Debug.Log($"[HyperDream] detect: {found.Count} person (best {best:F2}) living [{livingList} ] scan={scan.Current} mode={scanMode}, {foundObjects.Count} objects [{objectList} ], contours ok={traceSuccesses} failed={traceFailures}, {ms:F0} ms per run, {fps:F0} fps");
                 }
             }
             catch (System.Exception e)
             {
                 Status = "error";
-                Debug.LogWarning("[Floret] person detection failed: " + e);
+                Debug.LogWarning("[HyperDream] person detection failed: " + e);
                 worker = null;
             }
             finally { busy = false; }
@@ -536,7 +536,7 @@ namespace Floret
             }
             ShowObjectTracks(keepBoxes, keepClasses, pose, null, fastTracker, FastIdOffset, keepMasks.ToArray());
             nextFast = Time.unscaledTime + 3f;
-            Debug.Log($"[Floret] fast pass: {boxes.Count} regions, {keepBoxes.Count} big ones kept, {(Time.realtimeSinceStartup - t0) * 1000f:F0} ms");
+            Debug.Log($"[HyperDream] fast pass: {boxes.Count} regions, {keepBoxes.Count} big ones kept, {(Time.realtimeSinceStartup - t0) * 1000f:F0} ms");
         }
 
         static float Iou((float x, float y, float w, float h, float score) a, (float x, float y, float w, float h, float score) b)
@@ -563,7 +563,7 @@ namespace Floret
                 if (score > bestScore) { bestScore = score; best = k; }
             }
             o.RefinedAt = Time.unscaledTime;           // also when nothing matched: do not retry at once
-            if (best < 0 || masks == null) { Debug.Log("[Floret] refine: no match in the zoomed crop for " + ObjectScan.Name(o.ClassId)); return; }
+            if (best < 0 || masks == null) { Debug.Log("[HyperDream] refine: no match in the zoomed crop for " + ObjectScan.Name(o.ClassId)); return; }
             var data = masks.DownloadToArray();
             if ((best + 1) * MaskSize * MaskSize > data.Length) return;
             var mask = new float[MaskSize * MaskSize];
@@ -571,7 +571,7 @@ namespace Floret
             var b = found[best];
             var pts = ContourTracer.Trace(mask, MaskSize, b.x, b.y, b.w, b.h, 0f, 1, 1, 0.58f);   // a zoomed mask is fine enough: little blur, little rounding, a slightly tighter level
             pts = ContourTracer.Snap(pts, b.x, b.y, b.w, b.h, frameLuminance, Size, 0f, 5f);
-            if (pts == null) { Debug.Log("[Floret] refine: the zoomed mask gave no contour"); return; }
+            if (pts == null) { Debug.Log("[HyperDream] refine: the zoomed mask gave no contour"); return; }
             // crop-box-relative -> full view -> relative to the object's box
             var mapped = new float[pts.Length];
             for (var i = 0; i < pts.Length / 2; i++)
@@ -582,7 +582,7 @@ namespace Floret
                 mapped[i * 2 + 1] = (vy - o.View.y) / o.View.height;
             }
             o.Contour.Replace(ContourTracer.StartAtTopClockwise(mapped));
-            Debug.Log($"[Floret] refine: {ObjectScan.Name(o.ClassId)} outline from a {crop.width:F2}x{crop.height:F2} crop (match {bestScore:F2})");
+            Debug.Log($"[HyperDream] refine: {ObjectScan.Name(o.ClassId)} outline from a {crop.width:F2}x{crop.height:F2} crop (match {bestScore:F2})");
         }
 
         // Traces the contour of detection `row` of the mask tensor and hands it to the target's steady contour.
@@ -716,7 +716,7 @@ namespace Floret
             {
                 scanCurrentSeen = scan.Current;
                 if (scan.Current != 0 && scan.Current < LivingKey && objects.TryGetValue(scan.Current, out var so))
-                    Debug.Log($"[Floret] scan object {ObjectScan.Name(so.ClassId)} box {so.View.width:F2}x{so.View.height:F2} mask={(so.Mask != null)} contour={so.Contour.Has}");
+                    Debug.Log($"[HyperDream] scan object {ObjectScan.Name(so.ClassId)} box {so.View.width:F2}x{so.View.height:F2} mask={(so.Mask != null)} contour={so.Contour.Has}");
                 scanMode = LivingMode.None;
                 if (scan.Current >= LivingKey && targets.TryGetValue(scan.Current - LivingKey, out var starting))
                 {
