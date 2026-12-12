@@ -35,13 +35,13 @@ The same numbers are written to the device log every few seconds (`[Floret] perf
 ## Requirements
 
 - Meta Quest 3 (or Quest 3S) with **Horizon OS 74 or newer** (needed for camera access). Developed on OS 209.
-- Unity **6000.0.85f2** with the Android build support module (IL2CPP, ARM64).
+- Unity **6000.6.11f1** with the Android build support module (IL2CPP, ARM64).
 - Meta XR Core SDK and MR Utility Kit 209.0.0 (installed through the package manifest, Meta registry).
 - USB cable with data support and Developer Mode on the headset.
 
 ## Build and run
 
-1. Open the project in Unity 6000.0.85f2 and let the packages resolve.
+1. Open the project in Unity 6000.6.11f1 and let the packages resolve.
 2. Build the scene and the app from the command line (the editor must be closed):
 
    ```bash

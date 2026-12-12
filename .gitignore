@@ -61,6 +61,12 @@ Thumbs.db
 Assets/Resources/DevAgentSettings.asset
 Assets/Resources/DevAgentSettings.asset.meta
 
+# Meta XR editor tool settings: per-machine (SDK, keystore and upload-tool state); Unity regenerates them
+Assets/Resources/OVRBuildConfig.asset
+Assets/Resources/OVRBuildConfig.asset.meta
+Assets/Resources/OVRPlatformToolSettings.asset
+Assets/Resources/OVRPlatformToolSettings.asset.meta
+
 # Scratch folder of unknown origin
 .utmp/
 
