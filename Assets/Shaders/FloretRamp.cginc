@@ -19,4 +19,20 @@ float3 FloretRedRamp(float t)
     return lerp(c3, c4, (t - 0.80) / 0.20);
 }
 
+// Dune (Arrakis) ramp: luminance 0..1 to near black-brown, deep brown, ochre, cream-gold, pale cream. Display-referred values.
+// Keep in sync with Assets/Scripts/Core/DuneRamp.cs (DuneRampTests compares the constants below with it).
+float3 FloretDuneRamp(float t)
+{
+    const float3 d0 = float3(0.06, 0.043, 0.030);
+    const float3 d1 = float3(0.20, 0.130, 0.080);
+    const float3 d2 = float3(0.52, 0.360, 0.200);
+    const float3 d3 = float3(0.86, 0.680, 0.440);
+    const float3 d4 = float3(1.00, 0.940, 0.800);
+    t = saturate(t);
+    if (t < 0.25) return lerp(d0, d1, t / 0.25);
+    if (t < 0.55) return lerp(d1, d2, (t - 0.25) / 0.30);
+    if (t < 0.80) return lerp(d2, d3, (t - 0.55) / 0.25);
+    return lerp(d3, d4, (t - 0.80) / 0.20);
+}
+
 #endif

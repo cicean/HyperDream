@@ -55,6 +55,16 @@ namespace Floret.Tests
         }
 
         [Test]
+        public void FiveFilters_CycleHudMatrixMinecraftCupheadDuneThenWrap()
+        {
+            var s = new FilterSelection(5);
+            for (var expected = 1; expected <= 4; expected++) { s.Next(); Assert.AreEqual(expected, s.Index); }
+            Assert.AreEqual(4, s.Index);            // Dune is the fifth filter, after Cuphead
+            s.Next();
+            Assert.AreEqual(0, s.Index);
+        }
+
+        [Test]
         public void NoFilters_DoesNotThrow()
         {
             var s = new FilterSelection(0);

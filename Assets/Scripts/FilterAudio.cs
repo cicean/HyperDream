@@ -25,13 +25,16 @@ namespace Floret
         int ambientIndex;
         volatile float[] musicData;     // Matrix music, rendered on a worker thread (about a second of DSP)
         volatile float[] cupheadData;   // Cuphead ragtime, rendered on a worker thread too
-        AudioClip matrixMusic, cupheadMusic;
+        volatile float[] duneData;      // Dune drone and chant pad, rendered on a worker thread too
+        AudioClip matrixMusic, cupheadMusic, duneMusic, duneEntry;
         AudioClip hudEntry, matrixEntry, matrixAmbient, minecraftEntry, minecraftAmbient, cupheadEntry;
 
         void Awake()
         {
             System.Threading.Tasks.Task.Run(() => { musicData = SoundSynth.MatrixMusic(); });
             System.Threading.Tasks.Task.Run(() => { cupheadData = SoundSynth.CupheadMusic(); });
+            System.Threading.Tasks.Task.Run(() => { duneData = SoundSynth.DuneMusic(); });
+            duneEntry = Make("DuneEntry", SoundSynth.DuneEntry(), false);
             cupheadEntry = Make("CupheadEntry", SoundSynth.CupheadEntry(), false);
             hudEntry = Make("HudEntry", SoundSynth.HudEntry(), false);
             matrixEntry = Make("MatrixEntry", SoundSynth.MatrixEntry(), false);
@@ -70,6 +73,7 @@ namespace Floret
             if (OVRInput.GetDown(OVRInput.Button.PrimaryThumbstick, OVRInput.Controller.RTouch)) SetMuted(!Muted);
 
             if (musicData != null && matrixMusic == null) { matrixMusic = Make("MatrixMusic", musicData, true); musicData = null; }
+            if (duneData != null && duneMusic == null) { duneMusic = Make("DuneMusic", duneData, true); duneData = null; }
             if (cupheadData != null && cupheadMusic == null) { cupheadMusic = Make("CupheadMusic", cupheadData, true); cupheadData = null; }
 
             // Fade the ambient sources towards their targets; a source that reached silence stops.
@@ -128,6 +132,8 @@ namespace Floret
                 case SoundProfile.Minecraft: entryClip = entryClip != null ? entryClip : minecraftEntry; ambientClip = ambientClip != null ? ambientClip : minecraftAmbient; break;
                 // Cuphead: the ragtime music starts at once when ready (above); before that, just the needle-drop flourish.
                 case SoundProfile.Cuphead: entryClip = entryClip != null ? entryClip : cupheadEntry; break;
+                // Dune: the intro clip (the extracted trailer cut, else the synthesised rumble), then the drone and chant pad near its end.
+                case SoundProfile.Dune: entryClip = entryClip != null ? entryClip : duneEntry; ambientClip = ambientClip != null ? ambientClip : duneMusic; break;
             }
 
             if (entryClip != null)

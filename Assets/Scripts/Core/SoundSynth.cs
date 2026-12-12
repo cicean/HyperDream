@@ -390,6 +390,83 @@ namespace Floret
             return Finish(b, 0.8f, 0.01f);
         }
 
+        // ---- Dune -----------------------------------------------------------------------------------------------------
+
+        /// <summary>
+        /// 4.0 s intro sound (used when the extracted trailer clip is absent): 0 to 2 s a low rumble that grows with a rising
+        /// sand-hiss (the worm bursting out) and a boom at 1.6 s; 2 to 4 s a slow, wide swell on a low open fifth with a vocal
+        /// "ah" fading in, and a single deep hit at 2.0 s as the title card appears.
+        /// </summary>
+        public static float[] DuneEntry(int seed = 21)
+        {
+            var b = Buffer(4f);
+            var rng = new Random(seed);
+            double lpA = 0, lpB = 0, ph = 0;
+            for (var i = 0; i < b.Length; i++)
+            {
+                var t = i / (double)Rate;
+                var noise = rng.NextDouble() * 2 - 1;
+                lpA += (noise - lpA) * 0.015;                          // low rumble
+                lpB += (noise - lpB) * (0.05 + 0.25 * Ramp(t, 0, 1.7)); // hiss that opens up
+                var grow = Ramp(t, 0, 1.6) * (1 - Ramp(t, 1.8, 2.3) * 0.5);
+                var v = lpA * 6.0 * grow + (lpB - lpA) * 1.6 * grow * Ramp(t, 0.3, 1.6);
+                ph += Tau * (38 + 14 * Ramp(t, 0, 1.6)) / Rate;
+                v += Math.Sin(ph) * 0.5 * grow;
+                var swell = Ramp(t, 1.9, 3.1) * (1 - Ramp(t, 3.4, 4.0));
+                v += (Math.Sin(Tau * 73.4 * t) * 0.35 + Math.Sin(Tau * 110.1 * t) * 0.22) * swell;
+                v += Voice(t, 146.8, 0.0) * 0.18 * Ramp(t, 2.3, 3.4) * (1 - Ramp(t, 3.5, 4.0));
+                b[i] = (float)v;
+            }
+            AddKick(b, 1.6, 0.9);
+            AddKick(b, 2.0, 1.0);
+            return Finish(b, 0.85f, 0.02f);
+        }
+
+        // A sung "ah" at `freq`: harmonics weighted by two broad vowel peaks (about 700 and 1100 Hz), a slow vibrato.
+        static double Voice(double t, double freq, double seed)
+        {
+            var f = freq * (1 + 0.004 * Math.Sin(Tau * 5.0 * t + seed));
+            var v = 0.0;
+            for (var h = 1; h <= 14; h++)
+            {
+                var hf = f * h;
+                var w = Math.Exp(-Math.Pow((hf - 700) / 330, 2)) + 0.6 * Math.Exp(-Math.Pow((hf - 1100) / 380, 2)) + 0.05;
+                v += Math.Sin(Tau * hf * t + seed * h) * w / h;
+            }
+            return v;
+        }
+
+        /// <summary>
+        /// 32 s loop of calm, low desert music in D minor: a drone on D2 and A2 (whole cycles per loop, so the seam is clean),
+        /// and a slow chant-like pad of sung "ah" notes (D, F, A, C, G) that swell and fall in turns, with a soft echo. Never loud.
+        /// </summary>
+        public static float[] DuneMusic(int seed = 22)
+        {
+            const double Loop = 32.0;
+            var b = Buffer((float)Loop);
+            var melody = new[] { (0.0, 293.66), (4.0, 349.23), (8.0, 440.0), (12.0, 392.0), (16.0, 349.23), (20.0, 293.66), (24.0, 261.63), (28.0, 293.66) };
+            for (var i = 0; i < b.Length; i++)
+            {
+                var t = i / (double)Rate;
+                var v = (Math.Sin(Tau * 73.5 * t) * 0.6 + Math.Sin(Tau * 110.25 * t) * 0.25 * (0.6 + 0.4 * Math.Sin(Tau * t / Loop))) * 0.5;
+                foreach (var (start, f) in melody)
+                {
+                    var local = (((t - start) % Loop + Loop) % Loop) / 6.0;   // each note sings for 6 s, overlapping the next, wrapping round the loop
+                    if (local > 1) continue;
+                    var env = Math.Sin(Math.PI * local); env *= env;
+                    v += Voice(t, f / 2, start) * env * 0.16 + Voice(t, f / 2 * 1.5, start + 1) * env * 0.07;
+                }
+                b[i] = (float)v;
+            }
+            var dry = (float[])b.Clone();                             // a circular echo, so the seam stays clean
+            foreach (var (delay, gain) in new[] { (0.9f, 0.3f), (1.8f, 0.2f), (2.9f, 0.12f) })
+            {
+                var d = (int)(delay * Rate);
+                for (var i = 0; i < b.Length; i++) b[i] += dry[(i - d + b.Length) % b.Length] * gain;
+            }
+            return Finish(b, 0.6f, 0.0f);
+        }
+
         // ---- HUD ------------------------------------------------------------------------------------------------------
 
         /// <summary>0.35 s rising sweep 400 -> 1400 Hz with a short click at the start.</summary>

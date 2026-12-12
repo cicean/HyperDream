@@ -3,9 +3,9 @@ using UnityEngine;
 namespace Floret
 {
     /// <summary>One selectable filter: how to draw the camera feed, the matching look for the periphery, and an optional overlay.</summary>
-    public enum RampKind { Red, Green, Cuphead }
+    public enum RampKind { Red, Green, Cuphead, Arrakis }
 
-    public enum SoundProfile { None, Hud, Matrix, Minecraft, Cuphead }
+    public enum SoundProfile { None, Hud, Matrix, Minecraft, Cuphead, Dune }
 
     [CreateAssetMenu(menuName = "Floret/Filter", fileName = "Filter")]
     public class FilterDefinition : ScriptableObject

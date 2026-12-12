@@ -117,6 +117,7 @@ namespace Floret
                 float r, g, b;
                 if (kind == RampKind.Green) GreenRamp.Evaluate(tone, out r, out g, out b);
                 else if (kind == RampKind.Cuphead) CupheadRamp.Evaluate(tone, out r, out g, out b);
+                else if (kind == RampKind.Arrakis) DuneRamp.Evaluate(tone, out r, out g, out b);
                 else RedRamp.Evaluate(tone, out r, out g, out b);
                 map[i] = new Color(r, g, b, 1f);
             }

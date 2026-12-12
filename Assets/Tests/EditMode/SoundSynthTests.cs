@@ -32,6 +32,20 @@ namespace Floret.Tests
             CollectionAssert.AreNotEqual(SoundSynth.CupheadMusic(5), SoundSynth.CupheadMusic(6));
         }
 
+        [Test] public void DuneEntry_IsValid() => AssertValid(SoundSynth.DuneEntry(), 4f);
+
+        [Test]
+        public void DuneMusic_IsValid_AndLoopsWithoutAJump()
+        {
+            var b = SoundSynth.DuneMusic();
+            Assert.AreEqual(32f * SoundSynth.Rate, b.Length, 2f);
+            Assert.Greater(Peak(b), 0.3f); Assert.LessOrEqual(Peak(b), 1f);
+            foreach (var x in b) Assert.IsFalse(float.IsNaN(x));
+            var jump = Math.Abs(b[0] - b[b.Length - 1]);
+            var typical = 0f; for (var i = 1; i < 2000; i++) typical = Math.Max(typical, Math.Abs(b[i] - b[i - 1]));
+            Assert.LessOrEqual(jump, typical * 3f + 0.01f);      // the seam is no bigger than a normal step
+        }
+
         [Test]
         public void MatrixMusic_IsValid_BuildsUp_AndLoopsCleanly()
         {
