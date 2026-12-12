@@ -32,6 +32,10 @@ namespace HyperDream
 
         public void Hide() => root.SetActive(false);
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        public void CopyRenderedSegments(System.Collections.Generic.List<Vector3> worldSegments) => contour.CopyRenderedSegments(worldSegments);
+#endif
+
         public void Destroy()
         {
             contour.Destroy();

@@ -1,5 +1,19 @@
 # HyperDream test notes
 
+## Object-outline baseline (2026-12-12)
+
+The Quest 3 initially had package `com.chokedbroccoli.hyperdream`, version 1.0 / code 1, with headset camera permission granted. The backed-up installed APK has SHA-256 `34aa9b29f19abf102c93985a0411cdad150af201b0b34dc94b87c28ecde94e16`. Its Unity metadata matches the master build below but the APK and compiled binary hashes differ, so its exact source revision is not established.
+
+On the same headset, development builds from master `d91c11f2da0c1efa6446f9f6df868815cc597331` and tuning `1a54456077b7015f4fc0c65966e6f748085095e1` were compared using the same cast and room. Both builds initially failed because OpenXR and OVR supplied duplicate native loaders. With approval, only their generated Gradle copies were adjusted to keep the OVR loader used in the original APK; the source snapshots were unchanged. Both APKs have the same loader hash as the original. The camera permission remained granted. Unity's readout targeted 72 Hz; the active display reported 72 Hz during the tuning trial.
+
+The phone casts show misplaced or irregular scan lines on the refrigerator and other kitchen objects in both builds, with no clear visible improvement from tuning. One tuning recording included a person, so a second stationary, unobstructed clip was captured. These are qualitative cast observations, not matched-frame edge measurements, controlled performance trials, or proof of the first failing pipeline stage. Local recordings are session artifacts, not project files.
+
+EditMode synthetic fixtures measure the drawn line and the annotated outer boundary in both directions. The cabinet scored 100% in each direction and the mug 97.0% / 92.5%. On the competing-seam fixture, the trace scored 87.7% / 87.2%, falling to 61.4% / 61.4% after snapping; one corner was already outside tolerance before snapping. The corresponding acceptance test intentionally fails on the current implementation. Synthetic results do not identify the cause of the device cast.
+
+### Development-only outline diagnostic
+
+With an object actively being scanned, press left-controller Y to capture the next left-eye frame and cycle through mask boundary, trace, snap and the line displayed at capture time; the next press closes the view. The mask layer shows boundary pixels from the entire thresholded mask, including disconnected pieces and holes; its texel-width line is for diagnosis, not precision scoring. Trace and snap are recomputed from that frame's mask even when normal tracking would retain an older refined contour. The displayed line can originate from an earlier detection, so it is labelled separately. The camera timestamp and inference crop are shown. For a cropped capture, set `outlineDiagCrop` to `1` in the existing development tuning file before capturing. Alternatively set `outlineDiag` to 1 through 4 to select a layer or 0 to release it; reset to 0 before capturing again. The diagnostic uses an asynchronous readback because the camera SDK warns that a synchronous blit can read the previous frame. Its transient in-memory image is used for inference, not saved or sent. Device validation is still required.
+
 Device: Meta Quest 3 (Horizon OS 209), Unity 6000.0.85f2, development build, package `com.chokedbroccoli.hyperdream`.
 Measurements come from the app's own log line `[HyperDream] perf: ...` (every 4 s) and `[HyperDream] detect: ...`,
 read over `adb logcat`. The on-screen readout (left controller X) shows the same numbers.
@@ -45,10 +59,10 @@ Not measured yet. Needs someone to wear the headset outdoors with the log runnin
 
 ### No frame stored or sent
 
-- Code search over `Assets/Scripts` for file, directory, network, texture-encode and screen-capture calls
+- At the time of this earlier check, a code search over `Assets/Scripts` for file, directory, network, texture-encode and screen-capture calls
   (`System.IO`, `File.`, `Directory.`, `UnityWebRequest`, `HttpClient`, `WebClient`, `Socket`, `EncodeTo`, `ReadPixels`,
   `ScreenCapture`, `persistentDataPath`, `GetPixels`, `GetRawTextureData`, `AsyncGPUReadback`): no matches.
-- The camera image goes GPU texture -> letterbox blit -> model input -> box coordinates. Only the box numbers are read back.
+- The normal camera image path goes through the GPU texture and letterbox blit to the model. The later development-only outline diagnostic described above uses a transient image readback.
 - The built APK has no `android.permission.INTERNET` (the build removes Unity's default one; checked with `aapt2 dump permissions`).
   The app therefore cannot send anything over the network.
 

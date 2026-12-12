@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using NUnit.Framework;
+using Rect = UnityEngine.Rect;
 
 namespace HyperDream.Tests
 {
@@ -37,6 +39,210 @@ namespace HyperDream.Tests
             while (a > Math.PI) a -= 2 * Math.PI;
             while (a < -Math.PI) a += 2 * Math.PI;
             return (float)(Math.Abs(a) * 180.0 / Math.PI);
+        }
+
+        static bool InsidePolygon((float x, float y)[] polygon, float x, float y)
+        {
+            var inside = false;
+            for (int i = 0, j = polygon.Length - 1; i < polygon.Length; j = i++)
+            {
+                var a = polygon[i];
+                var b = polygon[j];
+                if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x)
+                    inside = !inside;
+            }
+            return inside;
+        }
+
+        static float DistanceToLoop(float x, float y, (float x, float y)[] loop)
+        {
+            var best = float.MaxValue;
+            for (var i = 0; i < loop.Length; i++)
+            {
+                var a = loop[i];
+                var b = loop[(i + 1) % loop.Length];
+                var dx = b.x - a.x;
+                var dy = b.y - a.y;
+                var lengthSquared = dx * dx + dy * dy;
+                var t = lengthSquared > 0f ? Math.Max(0f, Math.Min(1f, ((x - a.x) * dx + (y - a.y) * dy) / lengthSquared)) : 0f;
+                var ex = x - (a.x + t * dx);
+                var ey = y - (a.y + t * dy);
+                best = Math.Min(best, (float)Math.Sqrt(ex * ex + ey * ey));
+            }
+            return best;
+        }
+
+        static float FractionWithin((float x, float y)[] from, (float x, float y)[] to, float tolerance)
+        {
+            var totalLength = 0f;
+            for (var i = 0; i < from.Length; i++)
+            {
+                var a = from[i];
+                var b = from[(i + 1) % from.Length];
+                totalLength += (float)Math.Sqrt((b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));
+            }
+            if (totalLength <= 0f) return 0f;
+
+            var samples = Math.Max(1, (int)Math.Ceiling(totalLength * 4f));
+            var matched = 0;
+            var segment = 0;
+            var startDistance = 0f;
+            var segmentLength = 0f;
+            for (var sample = 0; sample < samples; sample++)
+            {
+                var distance = (sample + 0.5f) * totalLength / samples;
+                while (segment < from.Length)
+                {
+                    var a = from[segment];
+                    var b = from[(segment + 1) % from.Length];
+                    var dx = b.x - a.x;
+                    var dy = b.y - a.y;
+                    segmentLength = (float)Math.Sqrt(dx * dx + dy * dy);
+                    if (segmentLength > 0f && distance < startDistance + segmentLength) break;
+                    startDistance += segmentLength;
+                    segment++;
+                }
+                if (segment >= from.Length) break;
+                var p = from[segment];
+                var q = from[(segment + 1) % from.Length];
+                var t = (distance - startDistance) / segmentLength;
+                if (DistanceToLoop(p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t, to) <= tolerance) matched++;
+            }
+            return (float)matched / samples;
+        }
+
+        static void CheckFixture(string name, (float x, float y)[] boundary, int[] distinctivePoints, bool competingSeam)
+        {
+            var mask = new float[Size * Size];
+            var minX = float.MaxValue; var minY = float.MaxValue;
+            var maxX = float.MinValue; var maxY = float.MinValue;
+            foreach (var p in boundary)
+            {
+                minX = Math.Min(minX, p.x); minY = Math.Min(minY, p.y);
+                maxX = Math.Max(maxX, p.x); maxY = Math.Max(maxY, p.y);
+            }
+            for (var row = 0; row < Size; row++)
+                for (var col = 0; col < Size; col++)
+                    mask[row * Size + col] = InsidePolygon(boundary, col + 0.5f, Size - row - 0.5f) ? 1f : 0f;
+
+            var boxX = minX / Size; var boxY = minY / Size;
+            var boxW = (maxX - minX) / Size; var boxH = (maxY - minY) / Size;
+            var points = ContourTracer.Trace(mask, Size, boxX, boxY, boxW, boxH, 0f);
+            Assert.IsNotNull(points, name + ": no contour");
+            var rawLine = new (float x, float y)[points.Length / 2];
+            for (var i = 0; i < rawLine.Length; i++)
+                rawLine[i] = (minX + points[i * 2] * (maxX - minX), minY + points[i * 2 + 1] * (maxY - minY));
+
+            if (competingSeam)
+            {
+                const int imageSize = 416;
+                var luminance = new float[imageSize * imageSize];
+                for (var row = 0; row < imageSize; row++)
+                    for (var col = 0; col < imageSize; col++)
+                    {
+                        var x = (col + 0.5f) * Size / imageSize;
+                        var y = Size - (row + 0.5f) * Size / imageSize;
+                        var value = InsidePolygon(boundary, x, y) ? 0.2f : 0.25f;
+                        if (Math.Abs(x - (maxX - 1.75f)) < 0.5f && y > minY + 2f && y < maxY - 2f) value = 0.95f;
+                        luminance[row * imageSize + col] = value;
+                    }
+                points = ContourTracer.Snap(points, boxX, boxY, boxW, boxH, luminance, imageSize, 0f);
+            }
+
+            var line = new (float x, float y)[points.Length / 2];
+            var maxSnapDistance = 0f;
+            for (var i = 0; i < line.Length; i++)
+            {
+                line[i] = (minX + points[i * 2] * (maxX - minX), minY + points[i * 2 + 1] * (maxY - minY));
+                var dx = line[i].x - rawLine[i].x;
+                var dy = line[i].y - rawLine[i].y;
+                maxSnapDistance = Math.Max(maxSnapDistance, (float)Math.Sqrt(dx * dx + dy * dy));
+            }
+            var tolerance = 0.02f * (maxX - minX);
+            var lineFit = FractionWithin(line, boundary, tolerance);
+            var edgeCoverage = FractionWithin(boundary, line, tolerance);
+            TestContext.WriteLine($"{name}: trace line fit {FractionWithin(rawLine, boundary, tolerance):P1}, edge coverage {FractionWithin(boundary, rawLine, tolerance):P1}");
+            if (competingSeam)
+            {
+                var rightmost = float.MinValue;
+                foreach (var p in rawLine) rightmost = Math.Max(rightmost, p.x);
+                TestContext.WriteLine($"{name}: trace right edge {rightmost:F2}, seam {maxX - 1.75f:F2}, largest snap displacement {maxSnapDistance:F2} mask pixels");
+            }
+            var failures = new List<string>();
+            foreach (var index in distinctivePoints)
+            {
+                var p = boundary[index];
+                var distance = DistanceToLoop(p.x, p.y, line);
+                TestContext.WriteLine($"{name} point {index}: trace {DistanceToLoop(p.x, p.y, rawLine):F2}, final {distance:F2} mask pixels");
+                if (distance > tolerance) failures.Add($"point {index}: {distance:F2} > {tolerance:F2}");
+            }
+            TestContext.WriteLine($"{name}: line fit {lineFit:P1}, edge coverage {edgeCoverage:P1}, tolerance {tolerance:F2} mask pixels");
+            Assert.That(lineFit, Is.GreaterThanOrEqualTo(0.8f), name + ": drawn line fit");
+            Assert.That(edgeCoverage, Is.GreaterThanOrEqualTo(0.8f), name + ": visible perimeter coverage");
+            Assert.That(failures, Is.Empty, name + ": distinctive corners or handle extremity");
+        }
+
+        [Test]
+        public void FractionWithin_PenalizesAnAccurateButIncompleteLine()
+        {
+            var boundary = new[] { (0f, 0f), (10f, 0f), (10f, 10f), (0f, 10f) };
+            var fragment = new[] { (0f, 0f), (10f, 0f) };
+            Assert.AreEqual(1f, FractionWithin(boundary, boundary, 0.1f));
+            Assert.AreEqual(1f, FractionWithin(fragment, boundary, 0.1f));
+            Assert.Less(FractionWithin(boundary, fragment, 0.1f), 0.3f);
+        }
+
+        [Test]
+        public void DiagnosticMaskBoundary_IncludesDisconnectedPartsAndHoles()
+        {
+            const int size = 9;
+            var mask = new float[size * size];
+            for (var row = 1; row <= 5; row++)
+                for (var col = 1; col <= 5; col++) mask[row * size + col] = 1f;
+            mask[3 * size + 3] = 0f;
+            mask[7 * size + 7] = 1f;
+            var pixels = OutlineDiagnosticCoordinates.MaskBoundary(mask, size, 0.5f);
+            byte Alpha(int col, int row) => pixels[(size - 1 - row) * size + col].a;
+            Assert.AreEqual(255, Alpha(1, 1));
+            Assert.AreEqual(255, Alpha(3, 2));
+            Assert.AreEqual(0, Alpha(2, 2));
+            Assert.AreEqual(0, Alpha(3, 3));
+            Assert.AreEqual(255, Alpha(7, 7));
+        }
+
+        [Test]
+        public void DiagnosticCoordinates_MapFullAndCroppedInputsToSameViewport()
+        {
+            var points = new[] { 0f, 0f, 1f, 1f, 0.25f, 0.75f };
+            var full = OutlineDiagnosticCoordinates.ToFullView(points, new Rect(0.3f, 0.3f, 0.2f, 0.2f), new Rect(0f, 0f, 1f, 1f));
+            var cropped = OutlineDiagnosticCoordinates.ToFullView(points, new Rect(0.2f, 0.2f, 0.4f, 0.4f), new Rect(0.2f, 0.2f, 0.5f, 0.5f));
+            for (var i = 0; i < points.Length; i++)
+                Assert.That(cropped[i], Is.EqualTo(full[i]).Within(0.00001f));
+            Assert.That(full[0], Is.EqualTo(0.3f).Within(0.00001f));
+            Assert.That(full[1], Is.EqualTo(0.3f).Within(0.00001f));
+            Assert.That(full[4], Is.EqualTo(0.35f).Within(0.00001f));
+            Assert.That(full[5], Is.EqualTo(0.45f).Within(0.00001f));
+        }
+
+        [Test]
+        public void Trace_CabinetCorner_FitsBothDirections()
+        {
+            CheckFixture("cabinet", new[] { (20f, 16f), (70f, 16f), (82f, 24f), (82f, 86f), (32f, 86f), (20f, 78f) },
+                new[] { 0, 1, 2, 3, 4, 5 }, false);
+        }
+
+        [Test]
+        public void Trace_MugHandle_FitsVisibleOuterExtremity()
+        {
+            CheckFixture("mug", new[] { (24f, 18f), (64f, 18f), (64f, 34f), (76f, 37f), (82f, 46f), (82f, 62f),
+                (76f, 71f), (64f, 74f), (64f, 84f), (24f, 84f) }, new[] { 3, 4, 5, 6 }, false);
+        }
+
+        [Test]
+        public void TraceAndSnap_CompetingSeam_FitsVisibleBoundary()
+        {
+            CheckFixture("competing seam", new[] { (25f, 20f), (77f, 20f), (77f, 84f), (25f, 84f) },
+                new[] { 0, 1, 2, 3 }, true);
         }
 
         [Test]

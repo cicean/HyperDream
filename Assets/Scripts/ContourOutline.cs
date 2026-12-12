@@ -35,6 +35,19 @@ namespace HyperDream
 
         public void SetActive(bool on) => go.SetActive(on);
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        public void CopyRenderedSegments(List<Vector3> worldSegments)
+        {
+            worldSegments.Clear();
+            if (!go.activeInHierarchy || material.color.a <= 0f) return;
+            for (var i = 0; i + 3 < vertices.Count; i += 4)
+            {
+                worldSegments.Add(go.transform.TransformPoint((vertices[i] + vertices[i + 1]) * 0.5f));
+                worldSegments.Add(go.transform.TransformPoint((vertices[i + 2] + vertices[i + 3]) * 0.5f));
+            }
+        }
+#endif
+
         /// <summary>
         /// `ll` and `ur` are the target's box corners in head space on the feed plane; `pts` the contour, box-relative x, y pairs;
         /// `hidden` (may be null) marks the points that lie behind a nearer target; `progress` 0..1 how much of the line the pen

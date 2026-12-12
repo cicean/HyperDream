@@ -109,6 +109,10 @@ namespace HyperDream
         float nextRun, lastSeen, lastLogTime;
         int lastLoggedCount = -1, frameCount;
         float frameTime;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        OutlineDiagnostics diagnostics;
+        int diagnosticMode;
+#endif
 
         public bool Active
         {
@@ -243,6 +247,17 @@ namespace HyperDream
         {
             frameCount++;
             frameTime += Time.unscaledDeltaTime;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (active && OVRInput.GetDown(OVRInput.Button.Two, OVRInput.Controller.LTouch))
+                diagnosticMode = (diagnosticMode + 1) % 5;
+            var requestedMode = Mathf.RoundToInt(LiveTuning.Get("outlineDiag", diagnosticMode));
+            if (active && camera_ != null && boxParent != null)
+            {
+                diagnostics ??= new OutlineDiagnostics(boxParent, camera_);
+                diagnostics.Update(requestedMode, LiveTuning.Get("outlineDiagCrop", 0f) > 0.5f);
+            }
+            else diagnostics?.Update(0, false);
+#endif
             if (active) UpdateBoxes();
 
             if (!active || busy || worker == null || Time.unscaledTime < nextRun) return;
@@ -250,6 +265,20 @@ namespace HyperDream
             var texture = camera_.GetTexture();
             if (texture == null) return;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (diagnostics != null && diagnostics.WantsCapture && scan.Current != 0 && scan.Current < LivingKey && objects.ContainsKey(scan.Current))
+            {
+                if (display == null || camera_ != display.LeftCamera)
+                {
+                    diagnostics.Abort("detector is not using the left camera");
+                    return;
+                }
+                if (!camera_.IsUpdatedThisFrame) return;
+                nextRun = Time.unscaledTime + 1f / Mathf.Max(0.5f, LiveTuning.Get("detectRate", detectionsPerSecond));
+                Run(texture, diagnostics.WantsCrop ? scan.Current : 0, scan.Current);
+                return;
+            }
+#endif
             nextRun = Time.unscaledTime + 1f / Mathf.Max(0.5f, LiveTuning.Get("detectRate", detectionsPerSecond));
             Run(texture, PickRefine());
         }
@@ -277,7 +306,7 @@ namespace HyperDream
         float nextRefine;
 
 
-        async void Run(Texture texture, int refineId = 0)
+        async void Run(Texture texture, int refineId = 0, int diagnosticTarget = 0)
         {
             busy = true;
             var started = Time.realtimeSinceStartup;
@@ -295,6 +324,18 @@ namespace HyperDream
                     cropView = new Rect(Mathf.Clamp(rv.center.x - cw / 2f, 0f, 1f - cw), Mathf.Clamp(rv.center.y - ch / 2f, 0f, 1f - ch), cw, ch);
                 }
                 var refining = refineObject != null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (diagnosticTarget != 0)
+                {
+                    if (pose.rotation == default)
+                    {
+                        diagnostics.Abort("camera capture pose is unavailable");
+                        return;
+                    }
+                    texture = await diagnostics.Begin(texture, pose, cropView, diagnosticTarget, ObjectScan.Name(objects[diagnosticTarget].ClassId), highlight);
+                    if (texture == null) return;
+                }
+#endif
                 letterboxMaterial.SetFloat("_Pad", refining ? 0f : Pad);
                 letterboxMaterial.SetVector("_Crop", new Vector4(cropView.x, cropView.y, cropView.width, cropView.height));
                 Graphics.Blit(texture, input, letterboxMaterial);
@@ -353,7 +394,11 @@ namespace HyperDream
                 if (active && pose.rotation != default)
                 {
                     ShowObjectTracks(foundObjects, objectClassIds, pose, objMasks);
-                    if (fastWorker != null && Time.unscaledTime >= nextFast && targets.Count == 0)
+                    var runFast = Time.unscaledTime >= nextFast && targets.Count == 0;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    runFast |= diagnosticTarget >= FastIdOffset && diagnosticTarget < LivingKey;
+#endif
+                    if (fastWorker != null && runFast)
                         await RunFast(tensor, pose, found, foundObjects);
                     // Match people between updates in room angles (yaw/pitch seen from the camera), not in image
                     // coordinates: when the head turns, everyone shifts in the image, but not in the room.
@@ -419,7 +464,13 @@ namespace HyperDream
                 Debug.LogWarning("[HyperDream] person detection failed: " + e);
                 worker = null;
             }
-            finally { busy = false; }
+            finally
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (diagnostics != null && diagnostics.Pending) diagnostics.Abort("captured object was not matched by inference");
+#endif
+                busy = false;
+            }
         }
 
         static List<(float x, float y, float w, float h, float score)> ToImageBoxes(Tensor<float> coords, Tensor<float> scores, Tensor<float> classes, out List<int> classIds, float pad = Pad)
@@ -480,6 +531,17 @@ namespace HyperDream
                 o.View = new Rect(found[i].x, found[i].y, found[i].w, found[i].h);
                 o.ClassId = classIds[i];
                 UpdateMask(ref o.Mask, ref o.MaskData, maskData, i);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (diagnostics != null && diagnostics.IsTarget(oid) && maskData != null && (i + 1) * MaskSize * MaskSize <= maskData.Length)
+                {
+                    var mask = new float[MaskSize * MaskSize];
+                    System.Array.Copy(maskData, i * mask.Length, mask, 0, mask.Length);
+                    var v = o.View;
+                    var traced = ContourTracer.Trace(mask, MaskSize, v.x, v.y, v.width, v.height, Pad);
+                    var snapped = ContourTracer.Snap(traced, v.x, v.y, v.width, v.height, frameLuminance, Size, Pad);
+                    diagnostics.Complete(oid, mask, MaskSize, v, Pad, 0.5f, traced, snapped);
+                }
+#endif
                 if (Time.unscaledTime - o.RefinedAt > (fast ? 10f : 6f) || !o.Contour.Has) TraceContour(o.Contour, maskData, i, o.View);
                 o.LastSeen = Time.unscaledTime + (fast ? 4f : 0f);               // the class-agnostic pass only runs every few seconds: keep what it found
             }
@@ -570,7 +632,13 @@ namespace HyperDream
             System.Array.Copy(data, best * MaskSize * MaskSize, mask, 0, mask.Length);
             var b = found[best];
             var pts = ContourTracer.Trace(mask, MaskSize, b.x, b.y, b.w, b.h, 0f, 1, 1, 0.58f);   // a zoomed mask is fine enough: little blur, little rounding, a slightly tighter level
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            var traced = pts;
+#endif
             pts = ContourTracer.Snap(pts, b.x, b.y, b.w, b.h, frameLuminance, Size, 0f, 5f);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            diagnostics?.Complete(o.Id, mask, MaskSize, new Rect(b.x, b.y, b.w, b.h), 0f, 0.58f, traced, pts);
+#endif
             if (pts == null) { Debug.Log("[HyperDream] refine: the zoomed mask gave no contour"); return; }
             // crop-box-relative -> full view -> relative to the object's box
             var mapped = new float[pts.Length];
@@ -965,6 +1033,10 @@ namespace HyperDream
 
         void HideAll()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            diagnosticMode = 0;
+            diagnostics?.Update(0, false);
+#endif
             if (display != null && display.Frozen) display.Freeze(false);
             foreach (var t in targets.Values)
             {
@@ -980,8 +1052,19 @@ namespace HyperDream
             TerminatorHud.ObjectScanned = false;
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        void OnDisable()
+        {
+            diagnosticMode = 0;
+            diagnostics?.Update(0, false);
+        }
+#endif
+
         void OnDestroy()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            diagnostics?.Clear();
+#endif
             worker?.Dispose();
             poseWorker?.Dispose();
             fastWorker?.Dispose();
