@@ -36,6 +36,12 @@ namespace Floret
         FilterToast toast;
         MatrixSurfaceMode mode;
         float startYaw;
+        float walk;
+        Vector3 lastHead; float speed; bool haveHead;
+        [Tooltip("Sun elevation above the horizon, degrees. tune.json: sunElev")]
+        [SerializeField] float sunElevation = 18f;
+        [Tooltip("Sun azimuth relative to the starting view, degrees (0 ahead, 90 right). tune.json: sunYaw")]
+        [SerializeField] float sunAzimuth = 60f;
 
         // tune.json keys and the shader property each one drives (see LiveTuning).
         static readonly (string key, string property)[] Tunables =
@@ -44,6 +50,7 @@ namespace Floret
             ("gridYaw", "_GridYaw"), ("weakCut", "_WeakCut"), ("edgeStep", "_EdgeStep"), ("far", "_FarDist"),
             ("haze", "_Haze"), ("grain", "_Grain"), ("vignette", "_Vignette"),
             ("sandDensity", "_SandDensity"), ("windSpeed", "_WindSpeed"), ("dustDensity", "_DustDensity"),
+            ("sunGain", "_SunGain"), ("shadeFloor", "_ShadeFloor"), ("shadow", "_Shadow"), ("sandFloor", "_SandFloor"), ("rim", "_Rim"), ("sky", "_Sky"),
         };
         readonly float[] defaults = new float[Tunables.Length];
 
@@ -94,6 +101,26 @@ namespace Floret
         {
             WindDirection.FromStartYaw(startYaw, LiveTuning.Get("windYaw", windOffset), out var x, out var z);
             material.SetVector("_WindDir", new Vector4(x, 0f, z, 0f));
+            SunDirection.Direction(startYaw, LiveTuning.Get("sunYaw", sunAzimuth), LiveTuning.Get("sunElev", sunElevation), out var sx, out var sy, out var sz);
+            material.SetVector("_SunDir", new Vector4(sx, sy, sz, 0f));
+        }
+
+        // Walking mode: the head's speed (position change, low-passed) decides how much the decoration fades; the relight, floor edges
+        // and rim light do not depend on it. tune.json key walk = 0 turns the mode off.
+        void UpdateWalking()
+        {
+            var head = transform.parent;
+            if (head == null) return;
+            var dt = Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
+            if (haveHead)
+            {
+                var v = (head.position - lastHead).magnitude / dt;
+                speed = Mathf.Lerp(speed, v, 1f - Mathf.Exp(-dt / 0.2f));
+            }
+            lastHead = head.position;
+            haveHead = true;
+            walk = LiveTuning.Get("walk", 1f) > 0.5f ? WalkingStrength.Next(speed, walk, dt) : 0f;
+            material.SetFloat("_Walk", walk);
         }
 
         void LateUpdate()
@@ -117,6 +144,7 @@ namespace Floret
                 SetWind();
             }
 
+            UpdateWalking();
             UpdateDepth();
             UpdateScene();
         }

@@ -22,12 +22,20 @@ Material:
   m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
-    m_TexEnvs: []
+    m_TexEnvs:
+    - _VideoTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _AspectV: 1.7778
+    - _CoverH: 0.85
+    - _Depth: 0.012
     - _Fade: 1
     - _T: 0
     - _Total: 4
+    - _UseVideo: 0
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

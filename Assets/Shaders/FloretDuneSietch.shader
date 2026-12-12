@@ -28,6 +28,13 @@ Shader "Floret/DuneSietch"
         _SandDensity ("Share of sand cells", Range(0, 1)) = 0.55
         _WindSpeed ("Wind speed multiplier", Range(0, 3)) = 1
         _DustDensity ("Share of dust cells", Range(0, 0.6)) = 0.12
+        _SunGain ("Sun light strength", Range(0, 2)) = 1
+        _ShadeFloor ("Share of the real brightness kept in shade", Range(0.3, 1)) = 0.55
+        _Shadow ("Shadow strength", Range(0, 1)) = 0.8
+        _SandFloor ("Floor as sand", Range(0, 1.5)) = 1
+        _Rim ("Rim light on near objects", Range(0, 2)) = 1
+        _Sky ("Arrakis sky", Range(0, 1)) = 0.75
+        _Walk ("Walking mode 0..1 (set by DuneSietch)", Range(0, 1)) = 0
         _SceneTex ("Camera image (set by DuneSietch)", 2D) = "black" {}
     }
     SubShader
@@ -62,6 +69,8 @@ Shader "Floret/DuneSietch"
 
             float _Reveal, _FarDist, _PanelSize, _Relief, _CarveGain, _LampGain, _GridYaw, _WeakCut, _EdgeStep;
             float _Haze, _Grain, _Vignette, _SandDensity, _WindSpeed, _DustDensity;
+            float _SunGain, _ShadeFloor, _Shadow, _SandFloor, _Rim, _Sky, _Walk;
+            float4 _SunDir;             // world direction towards the sun (x, y, z), unit length (set by DuneSietch)
             float _DepthOn;             // 1 when the headset's depth is available (set by DuneSietch)
             float4 _WindDir;            // world wind direction (x, 0, z), unit length (set by DuneSietch)
 
@@ -349,6 +358,52 @@ Shader "Floret/DuneSietch"
                 return float4(acc, curtain, 0.0, 0.0);
             }
 
+
+            // ---------------------------------------------------------------------------------------------------------
+            // Relight: one low warm sun, shadows from depth, sand floor, rim light, Arrakis sky
+            // ---------------------------------------------------------------------------------------------------------
+            float N1(float x) { float i = floor(x); float f = frac(x); f = f * f * (3.0 - 2.0 * f); return lerp(Hash11(i), Hash11(i + 1.0), f); }
+
+            // Share of the sun that does not reach P: march towards the sun through the depth image; a tap whose ray point lies
+            // behind a nearer surface (within a thickness band) is in shadow.
+            float SunShadow(float3 P, float3 L, float jitter)
+            {
+                float occ = 0.0;
+                [unroll] for (int k = 0; k < 4; k++)
+                {
+                    float h = (k + 0.5 + jitter) / 4.0 * 1.5;
+                    float3 Q = P + L * h;
+                    float4 D = mul(_EnvironmentDepthReprojectionMatrices[unity_StereoEyeIndex], float4(Q, 1.0));
+                    float qd = abs(D.w);
+                    float2 uv = (D.xy / max(qd, 0.001) + 1.0) * 0.5;
+                    if (any(uv < 0.0) || any(uv > 1.0)) continue;
+                    float zs = min(SampleEnvironmentDepthLinear(uv), _FarDist);
+                    float behind = qd - zs;                                     // positive: the ray point is behind a surface
+                    occ = max(occ, smoothstep(0.05, 0.12, behind) * (1.0 - smoothstep(0.5, 0.9, behind)) * (1.0 - h / 2.4));
+                }
+                return occ;
+            }
+
+            // The Arrakis panorama in a world direction (display values, as a premultiplied colour is built by the caller).
+            float3 Panorama(float3 d)
+            {
+                float az = atan2(d.x, d.z);
+                float3 S = normalize(_SunDir.xyz);
+                float cs = dot(d, S);
+                float3 top = float3(0.60, 0.52, 0.45), hor = float3(0.96, 0.74, 0.48);
+                float3 c = lerp(hor, top, smoothstep(0.0, 0.7, d.y));
+                c += float3(1.0, 0.72, 0.38) * pow(saturate(cs), 18.0) * 0.55;        // the sun's halo in the dust
+                c += float3(1.0, 0.9, 0.7) * smoothstep(0.9985, 0.9994, cs) * 1.6;    // the disc
+                float ridgeA = 0.035 + 0.05 * N1(az * 2.5) + 0.02 * N1(az * 9.0);     // far dunes
+                float ridgeB = 0.015 + 0.04 * N1(az * 3.5 + 11.0) + 0.012 * N1(az * 14.0);   // near dunes
+                float massif = 0.30 * exp(-pow((az - 2.2) / 0.32, 2.0)) * (0.7 + 0.6 * N1(az * 30.0)) + 0.16 * exp(-pow((az + 0.9) / 0.5, 2.0)) * (0.8 + 0.4 * N1(az * 22.0));
+                float3 rock = lerp(float3(0.30, 0.21, 0.15), float3(0.62, 0.42, 0.26), saturate(dot(normalize(float3(d.x, 0.3, d.z)), S) * 0.5 + 0.5));
+                c = lerp(c, lerp(rock, hor, 0.45), smoothstep(massif + 0.004, massif - 0.004, d.y) * step(0.0, massif - 0.01));
+                c = lerp(c, lerp(float3(0.62, 0.44, 0.28), hor, 0.5), smoothstep(ridgeA + 0.004, ridgeA - 0.004, d.y));
+                c = lerp(c, float3(0.46, 0.31, 0.19) + 0.2 * saturate(dot(S.xz, normalize(d.xz + 1e-4))) * float3(0.8, 0.5, 0.25), smoothstep(ridgeB + 0.004, ridgeB - 0.004, d.y));
+                return c;
+            }
+
             v2f vert(appdata v)
             {
                 v2f o;
@@ -410,8 +465,48 @@ Shader "Floret/DuneSietch"
                         float flick = 1.0 + 0.06 * sin(_Time.y * 2.5 + Hash21(floor(P.xz * 0.5)) * 6.28);
                         float lamp = pow(saturate(lampBase * 2.0), _LampGain) * flick;
                         float4 carve = Carve(P, N, dd, dist, lamp, ndv);
-                        float strength = plane * graze * range * vis * lerp(0.35, 1.0, saturate(lamp));
+                        float strength = plane * graze * range * vis * lerp(0.35, 1.0, saturate(lamp)) * (1.0 - 0.6 * _Walk);
                         col = Over(carve * strength, col);
+
+                        // --- Relight: the real picture stays; a fixed low sun adds gold on its side and brown on the other.
+                        float3 Ls = normalize(_SunDir.xyz);
+                        bool floorish = N.y > 0.8 && P.y < O.y - 0.8;
+                        float3 Nl = N;
+                        if (floorish)
+                        {
+                            // fine ripples along the wind, only to catch the low sun
+                            float2 wd = normalize(_WindDir.xz + 1e-4);
+                            float rp = dot(P.xz, float2(-wd.y, wd.x)) * 16.0 + N1(dot(P.xz, wd) * 6.0) * 5.0;
+                            Nl = normalize(N + float3(wd.x, 0.0, wd.y) * cos(rp) * 0.22 * _SandFloor);
+                        }
+                        float ndl = dot(Nl, Ls);
+                        float wrap = saturate(ndl * 0.5 + 0.5);
+                        float shadow = _Shadow * SunShadow(P, Ls, Hash21(suv * _ScreenParams.xy)) * saturate(ndl * 3.0 + 1.0);
+                        float shadeA = min((1.0 - wrap) * 0.55 + shadow * 0.4, 1.0 - _ShadeFloor);
+                        float3 shadeC = Lin(float3(0.10, 0.06, 0.03));
+                        float litAmt = saturate(ndl) * (1.0 - shadow) * _SunGain;
+                        float3 litC = Lin(float3(0.95, 0.62, 0.26)) * litAmt * 0.20;
+                        float rl = smoothstep(0.0, 0.5, _Reveal);
+                        col = Over(float4(litC * rl, 0.0), col);
+                        col = Over(float4(shadeC * shadeA * rl, shadeA * rl), col);
+
+                        // --- Floor as sand, with its edges (steps, curbs, floor changes) outlined so the way stays readable.
+                        if (floorish)
+                        {
+                            float sa = 0.20 * _SandFloor * rl;
+                            col = Over(float4(Lin(float3(0.82, 0.62, 0.36)) * sa, sa), col);
+                        }
+                        if (P.y < O.y - 0.15 && N.y > 0.5)
+                        {
+                            float stepEdge = smoothstep(0.08, 0.22, r) * (1.0 - smoothstep(2.5, 3.5, dist));
+                            col = Over(float4(Lin(float3(1.0, 0.86, 0.58)) * stepEdge * 0.30 * rl, 0.0), col);
+                        }
+
+                        // --- Rim light on near objects that are not flat: a warm outline, whatever the walking state.
+                        float nearK = 1.0 - smoothstep(3.0, 4.0, dist);
+                        float edgeMag = max(max(abs(za - z), abs(zb - z)), max(abs(zc - z), abs(zd - z))) / max(z, 0.3);
+                        float rim = (smoothstep(0.14, 0.34, edgeMag) * 0.8 + pow(1.0 - ndv, 4.0) * 0.25 * (1.0 - plane)) * nearK * _Rim * rl;
+                        col = Over(float4(Lin(float3(1.0, 0.72, 0.36)) * rim * 0.28, 0.0), col);
                     }
                     else
                     {
@@ -428,6 +523,14 @@ Shader "Floret/DuneSietch"
                         float2 sb = SceneBrightness(dd);
                         float bright = sb.y > 0.0 ? lerp(1.0, smoothstep(0.02, 0.22, sb.x), sb.y) : 1.0;
                         outside *= bright;
+                        // Sky: above the horizon only; below it nothing is replaced (roads, cars, buildings keep their picture).
+                        float skyGate = outside * smoothstep(0.02, 0.10, d.y) * _Sky * smoothstep(0.0, 0.6, _Reveal);
+                        if (skyGate > 0.001)
+                        {
+                            float3 pano = Lin(Panorama(d));
+                            float skyA = skyGate * 0.7;                                   // 30 % of the real picture's detail stays
+                            col = Over(float4(pano * skyA, skyA), col);
+                        }
                     }
 
                     // Dust: always, up to the surface (or the end of the range).
@@ -445,7 +548,7 @@ Shader "Floret/DuneSietch"
                     float curtain = smoothstep(0.35, 0.8, sd.y) * 0.22;
                     float4 sandL = float4(sandCol * saturate(sd.x) * 0.7, saturate(sd.x) * 0.55);
                     float4 curtL = float4(curtCol * curtain, curtain);
-                    col = Over((sandL + curtL * (1.0 - sandL.a)) * outside * rv, col);
+                    col = Over((sandL + curtL * (1.0 - sandL.a)) * outside * rv * (1.0 - 0.6 * _Walk), col);
                 }
 
                 // Haze: a warm veil that grows with distance (outside is as far as it gets).

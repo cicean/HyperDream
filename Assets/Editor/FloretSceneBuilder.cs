@@ -153,6 +153,11 @@ namespace Floret.EditorTools
                 BuildCupheadOverlay("Assets/Prefabs/CupheadOverlay.prefab", "Assets/Materials/FloretCupheadToon.mat"));
             var dune = DuneFilterAsset("Assets/Filters/Dune.asset", "Dune",
                 BuildDuneOverlay("Assets/Prefabs/DuneOverlay.prefab", "Assets/Materials/FloretDuneSietch.mat"));
+            // Dune World (sixth): a built Arrakis place aligned with the scanned room, drawn over the passthrough.
+            var duneWorld = DuneFilterAsset("Assets/Filters/DuneWorld.asset", "Dune World",
+                BuildDuneWorldOverlay("Assets/Prefabs/DuneWorldOverlay.prefab", "Assets/Materials/FloretWorldSurface.mat"));
+            duneWorld.detectPeople = false;          // the world uses no detections: the model would only cost frame time
+            EditorUtility.SetDirty(duneWorld);
             var hud = FilterAsset("Assets/Filters/HUD.asset", "HUD", hudMat, BuildHudOverlay());
             hud.useRamp = true;                      // periphery gets the same red ramp as the feed
             hud.rampContrast = RampContrast;
@@ -216,12 +221,13 @@ namespace Floret.EditorTools
             Wire(controllerGo.AddComponent<Floret.FilterAudio>(), ("controller", controller));
             var cso = new SerializedObject(controller);
             var list = cso.FindProperty("filters");
-            list.arraySize = 5;
+            list.arraySize = 6;
             list.GetArrayElementAtIndex(0).objectReferenceValue = hud;
             list.GetArrayElementAtIndex(1).objectReferenceValue = matrix;
             list.GetArrayElementAtIndex(2).objectReferenceValue = minecraft;
             list.GetArrayElementAtIndex(3).objectReferenceValue = cuphead;
             list.GetArrayElementAtIndex(4).objectReferenceValue = dune;
+            list.GetArrayElementAtIndex(5).objectReferenceValue = duneWorld;
             cso.FindProperty("rawMaterial").objectReferenceValue = rawMat;
             cso.FindProperty("display").objectReferenceValue = display;
             cso.FindProperty("toast").objectReferenceValue = toast;
@@ -430,6 +436,22 @@ namespace Floret.EditorTools
             EditorUtility.SetDirty(introMat);
             Wire(root.AddComponent<Floret.DuneIntro>(), ("template", introMat),
                 ("clip", AssetDatabase.LoadAssetAtPath<UnityEngine.Video.VideoClip>("Assets/Video/DuneIntro.mp4")));   // null: procedural intro
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        // Overlay prefab for Dune World: the intro (video, then the world fades in) and the room-aligned world.
+        static GameObject BuildDuneWorldOverlay(string prefabPath, string materialPath)
+        {
+            Directory.CreateDirectory("Assets/Prefabs");
+            var mat = FeedMaterial(materialPath, "Floret/WorldSurface");
+            EditorUtility.SetDirty(mat);
+            var root = new GameObject("DuneWorldOverlay");
+            var introMat = FeedMaterial("Assets/Materials/FloretDuneIntro.mat", "Floret/DuneIntro");
+            Wire(root.AddComponent<Floret.DuneIntro>(), ("template", introMat),
+                ("clip", AssetDatabase.LoadAssetAtPath<UnityEngine.Video.VideoClip>("Assets/Video/DuneIntro.mp4")));
+            Wire(root.AddComponent<Floret.DuneWorld>(), ("template", mat));
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             Object.DestroyImmediate(root);
             return prefab;

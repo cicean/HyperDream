@@ -65,6 +65,16 @@ namespace Floret.Tests
         }
 
         [Test]
+        public void SixFilters_DuneWorldIsSixth_ThenWrap()
+        {
+            var s = new FilterSelection(6);
+            for (var expected = 1; expected <= 5; expected++) { s.Next(); Assert.AreEqual(expected, s.Index); }
+            Assert.AreEqual(5, s.Index);            // Dune World is the sixth filter, after Dune
+            s.Next();
+            Assert.AreEqual(0, s.Index);
+        }
+
+        [Test]
         public void NoFilters_DoesNotThrow()
         {
             var s = new FilterSelection(0);

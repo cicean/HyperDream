@@ -50,6 +50,8 @@ MonoBehaviour:
   radius: 2
   revealSeconds: 2.5
   windOffset: 90
+  sunElevation: 18
+  sunAzimuth: 60
 --- !u!114 &5065940744077993779
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -83,5 +85,5 @@ MonoBehaviour:
   cardSeconds: 2
   fadeSeconds: 0.5
   clip: {fileID: 32900000, guid: 49a4c37d39bed5a42a591e0e62ae58b4, type: 3}
-  screenWidth: 2.1
-  screenDistance: 1.4
+  coverTanHalfHeight: 0.85
+  depthShift: 0.012
