@@ -70,7 +70,4 @@ Assets/Resources/OVRPlatformToolSettings.asset.meta
 # Scratch folder of unknown origin
 .utmp/
 
-# Original Matrix music extracted from a reference video (copyrighted): local device builds only
-Assets/Audio/MatrixMusic.wav
-Assets/Audio/MatrixMusic.wav.meta
 
