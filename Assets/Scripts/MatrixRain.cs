@@ -73,6 +73,10 @@ namespace HyperDream
             ("depthParallax", "_Parallax"), ("facingShade", "_FacingShade"), ("headSpeed", "_HeadSpeed"), ("shimmerRate", "_ShimmerRate"),
             ("lineDepth", "_LineDepth"), ("lineCrease", "_LineCrease"), ("edgeStep", "_EdgeStep"), ("thermal", "_Thermal"), ("stippleGain", "_StippleGain"), ("specks", "_Specks"),
             ("peopleGain", "_PeopleGain"),
+            // Depth and contrast: dark gaps, column brightness spread, dimmed real view, distance fog, near glow,
+            // anti-alias fade, soft specks, and a debug view of missing depth.
+            ("gapShare", "_GapShare"), ("colSpread", "_ColSpread"), ("baseDim", "_BaseDim"), ("fogNear", "_FogNear"), ("fogFar", "_FogFar"),
+            ("fogMin", "_FogMin"), ("nearGlow", "_NearGlow"), ("aaPx", "_AaPx"), ("speckSoft", "_SpeckSoft"), ("debugDepth", "_DebugDepth"),
         };
         readonly float[] defaults = new float[Tunables.Length];
 

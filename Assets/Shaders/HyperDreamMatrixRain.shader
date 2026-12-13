@@ -7,7 +7,9 @@ Shader "HyperDream/MatrixRain"
     //  2. Contour lines: thin glowing lines along the edges of objects (pixel-level edge detection).
     //  3. Falling rain on top, quieter: bold mosaic columns in front, fine 0/1 behind.
     // Drawn on the inside of a sphere that follows the head position (not its rotation), so everything is fixed to the
-    // room's directions. Works in yaw and tan(pitch): a cylinder whose columns stay vertical.
+    // room's directions. Every view direction is covered, floor and ceiling included (lookups take the direction,
+    // the stipple uses a cube-face grid). Depth comes from contrast: dark gaps between strands, a dimmed real view,
+    // and distance fog.
     // Output is premultiplied alpha so the compositor shows it over the passthrough layer.
     Properties
     {
@@ -61,6 +63,17 @@ Shader "HyperDream/MatrixRain"
         _StippleGain ("Camera stipple under the code", Range(0, 1)) = 0.3
         _Specks ("Floating specks (share of cells)", Range(0, 0.3)) = 0
         _PeopleGain ("People: code brightness multiplier", Range(1, 4)) = 1
+        // Depth and contrast (openspec change matrix-depth-contrast).
+        _GapShare ("Share of dark columns between strands", Range(0, 0.9)) = 0.45
+        _ColSpread ("Spread of column brightness (exponent)", Range(0.5, 5)) = 2.5
+        _BaseDim ("Dimming of the real view between strands", Range(0, 0.85)) = 0.35
+        _FogNear ("Fog start (m)", Range(0, 5)) = 1.2
+        _FogFar ("Fog end (m)", Range(1, 10)) = 5
+        _FogMin ("Brightness left at the fog end", Range(0, 1)) = 0.2
+        _NearGlow ("Glow on near stream heads", Range(0, 2)) = 0.6
+        _AaPx ("Cell size on screen (px) below which glyphs fade", Range(1, 8)) = 3
+        _SpeckSoft ("Speck blur (bigger and softer when near)", Range(0, 3)) = 1
+        _DebugDepth ("Debug: show missing / near-clamped depth", Float) = 0
         _Mask0 ("Silhouette 0", 2D) = "black" {}
         _Mask1 ("Silhouette 1", 2D) = "black" {}
         _Mask2 ("Silhouette 2", 2D) = "black" {}
@@ -104,6 +117,7 @@ Shader "HyperDream/MatrixRain"
             // (centre yaw, centre tan(pitch), radius yaw, radius tan). Set per frame by MatrixRain.
             float _FarDist, _CellSize, _SurfaceGain, _CodeCap, _Cover, _SurfGamma, _SurfDark, _SurfBright, _WeakCut, _Parallax;
             float _Thermal, _EdgeStep, _FacingShade, _HeadSpeed, _ShimmerRate, _LineDepth, _LineCrease, _StippleGain, _Specks, _PeopleGain;
+            float _GapShare, _ColSpread, _BaseDim, _FogNear, _FogFar, _FogMin, _NearGlow, _AaPx, _SpeckSoft, _DebugDepth;
             float _DepthOn;             // 1 when the headset's depth is available (set by MatrixRain)
 
             // People and animals (silhouettes from the on-device segmentation model): box in the rain's coordinates
@@ -176,16 +190,22 @@ Shader "HyperDream/MatrixRain"
 
             // Where a room direction lands in the camera picture. Returns (u, v, weight): weight is 0 outside the
             // camera's view and fades in over the picture's border, so nothing has a hard edge.
-            float3 ScenePoint(float yaw01, float tanPitch)
+            // Takes a room direction (any length), so it works at the zenith and the nadir too.
+            float3 ScenePointDir(float3 dw)
             {
                 if (_SceneOn < 0.5) return float3(0.0, 0.0, 0.0);
-                float a = (yaw01 - 0.5) * 6.2831853;
-                float3 dc = mul((float3x3)_CamRot, float3(sin(a), tanPitch, cos(a)));
+                float3 dc = mul((float3x3)_CamRot, normalize(dw));
                 if (dc.z < 0.1) return float3(0.0, 0.0, 0.0);
                 float2 vp = float2(_CamA.x + _CamA.y * dc.x / dc.z, _CamA.z + _CamA.w * dc.y / dc.z);
                 float edge = min(min(vp.x, 1.0 - vp.x), min(vp.y, 1.0 - vp.y));
                 if (edge <= 0.0) return float3(0.0, 0.0, 0.0);
                 return float3(vp, saturate(edge / 0.08));
+            }
+
+            float3 ScenePoint(float yaw01, float tanPitch)
+            {
+                float a = (yaw01 - 0.5) * 6.2831853;
+                return ScenePointDir(float3(sin(a), tanPitch, cos(a)));
             }
 
             float Lum(float2 uv)
@@ -196,11 +216,17 @@ Shader "HyperDream/MatrixRain"
             float Exposure() { return _HyperDreamExposure > 0.0 ? _HyperDreamExposure : 1.0; }
 
             // Cheap lookup for the rain: (brightness 0..1, weight).
-            float2 SceneBrightness(float yaw01, float tanPitch)
+            float2 SceneBrightnessDir(float3 d)
             {
-                float3 sp = ScenePoint(yaw01, tanPitch);
+                float3 sp = ScenePointDir(d);
                 if (sp.z <= 0.0) return float2(0.0, 0.0);
                 return float2(saturate(Lum(sp.xy) * Exposure()), sp.z);
+            }
+
+            float2 SceneBrightness(float yaw01, float tanPitch)
+            {
+                float a = (yaw01 - 0.5) * 6.2831853;
+                return SceneBrightnessDir(float3(sin(a), tanPitch, cos(a)));
             }
 
             // One layer of rain columns. Returns (colour * intensity, intensity).
@@ -279,32 +305,38 @@ Shader "HyperDream/MatrixRain"
                 return m;
             }
 
-            // Scene stipple: a fine grid of cells, each with 3x4 tiny dots; a dot is lit when a hash is below the
-            // cell's brightness, so shading is carried by dot density (an ASCII halftone of the camera picture).
-            // Over a face the exposure is raised and the density curve opened up, so the face reads clearly.
-            float4 SceneStipple(float yaw01, float tanPitch)
+            // Yaw and tan(pitch) of a room direction, for the face and body masks.
+            float2 YawTan(float3 d)
             {
-                if (_SceneOn < 0.5) return float4(0, 0, 0, 0);
+                return float2(atan2(d.x, d.z) * 0.15915494 + 0.5, d.y / max(length(d.xz), 0.0001));
+            }
 
+            // Scene stipple on one face of a cube around the head (ax = face axis, tu/tv = its in-face axes): a fine grid
+            // of cells, each with 3x4 tiny dots; a dot is lit when a hash is below the cell's brightness, so shading is
+            // carried by dot density (an ASCII halftone of the camera picture). The cube grid has no pole, so the ceiling
+            // and the floor get the same stipple as a wall. Over a face the exposure is raised and the density curve opened up.
+            float4 StippleOnFace(float3 d, float3 ax, float3 tu, float3 tv, float faceId)
+            {
                 float cols = _Columns * _FillScale;
-                float colF = yaw01 * cols;
-                float colId = floor(colF);
-                float cu = frac(colF);
-                float cellH = 1.35 * 6.2831853 / cols;
-                float rowF = tanPitch / cellH;
+                float cellW = 8.0 / cols;                     // a face spans 90 degrees: about a quarter of the columns
+                float cellH = cellW * 1.35;
+                float2 uv = float2(dot(d, tu), dot(d, tv)) / max(dot(d, ax), 0.0001);
+                float colF = uv.x / cellW, rowF = uv.y / cellH;
+                float colId = floor(colF) + faceId * 1013.0;
                 float rowId = floor(rowF);
-                float cv = frac(rowF);
+                float cu = frac(colF), cv = frac(rowF);
 
-                float3 sp = ScenePoint((colId + 0.5) / cols, (rowId + 0.5) * cellH);
+                float3 cd = ax + tu * ((floor(colF) + 0.5) * cellW) + tv * ((rowId + 0.5) * cellH);
+                float3 sp = ScenePointDir(cd);
                 if (sp.z <= 0.0) return float4(0, 0, 0, 0);
 
                 float l = Lum(sp.xy) * Exposure();
-                float cellYaw = (colId + 0.5) / cols, cellTan = (rowId + 0.5) * cellH;
+                float2 cyt = YawTan(normalize(cd));
                 // A detected person or animal is lifted out of the scene: exposure up over the whole body.
-                if (_FaceCount > 0.5) l *= lerp(1.0, _BodyGain, BodyMask(cellYaw, cellTan));
+                if (_FaceCount > 0.5) l *= lerp(1.0, _BodyGain, BodyMask(cyt.x, cyt.y));
                 float levelScene = min(pow(saturate((l - _DarkCut) / max(_LevelHi - _DarkCut, 0.01)), _FillGamma), _LevelMax);
 
-                float face = FaceMask(cellYaw, cellTan);
+                float face = FaceMask(cyt.x, cyt.y);
                 float level = levelScene;
                 if (face > 0.0)
                 {
@@ -327,10 +359,39 @@ Shader "HyperDream/MatrixRain"
                 return float4(tint * intensity, intensity);
             }
 
-            // Thin glowing contour lines at object edges, from the picture's brightness gradient at pixel resolution.
-            float4 ContourLine(float yaw01, float tanPitch, float widthMul)
+            // Cube face of a direction: axis, in-face axes and an id. Walls keep v pointing up; floor and ceiling use x and z.
+            void CubeFace(float3 d, int k, out float3 ax, out float3 tu, out float3 tv, out float id)
             {
-                float3 sp = ScenePoint(yaw01, tanPitch);
+                if (k == 0)      { ax = float3(sign(d.x), 0, 0); tu = float3(0, 0, 1); tv = float3(0, 1, 0); id = 1.0 + step(0.0, d.x); }
+                else if (k == 1) { ax = float3(0, sign(d.y), 0); tu = float3(1, 0, 0); tv = float3(0, 0, 1); id = 3.0 + step(0.0, d.y); }
+                else             { ax = float3(0, 0, sign(d.z)); tu = float3(1, 0, 0); tv = float3(0, 1, 0); id = 5.0 + step(0.0, d.z); }
+            }
+
+            float4 SceneStipple(float3 d)
+            {
+                if (_SceneOn < 0.5) return float4(0, 0, 0, 0);
+                float3 a = abs(d);
+                int k1 = a.x >= a.y && a.x >= a.z ? 0 : (a.y >= a.z ? 1 : 2);
+                float3 r = float3(k1 == 0 ? -1.0 : a.x, k1 == 1 ? -1.0 : a.y, k1 == 2 ? -1.0 : a.z);
+                int k2 = r.x >= r.y && r.x >= r.z ? 0 : (r.y >= r.z ? 1 : 2);
+                float m1 = max(max(a.x, a.y), a.z), m2 = max(max(r.x, r.y), r.z);
+                float3 ax, tu, tv; float id;
+                CubeFace(d, k1, ax, tu, tv, id);
+                float4 s1 = StippleOnFace(d, ax, tu, tv, id);
+                // Near a face border, blend in the neighbouring face's grid so the seam does not show.
+                float w = 0.5 * smoothstep(0.92, 1.0, m2 / max(m1, 0.0001));
+                if (w > 0.001)
+                {
+                    CubeFace(d, k2, ax, tu, tv, id);
+                    s1 = lerp(s1, StippleOnFace(d, ax, tu, tv, id), w);
+                }
+                return s1;
+            }
+
+            // Thin glowing contour lines at object edges, from the picture's brightness gradient at pixel resolution.
+            float4 ContourLine(float3 d, float faceMask, float widthMul)
+            {
+                float3 sp = ScenePointDir(d);
                 if (sp.z <= 0.0) return float4(0, 0, 0, 0);
 
                 float2 o = _SceneTex_TexelSize.xy * _LineWidth * widthMul;
@@ -339,7 +400,7 @@ Shader "HyperDream/MatrixRain"
                 float gy = (Lum(sp.xy + float2(0, o.y)) - Lum(sp.xy - float2(0, o.y))) * e;
                 float lineAmount = smoothstep(_LineLo, _LineHi, sqrt(gx * gx + gy * gy));
                 // Fewer contour lines over a face: they cut up the stipple that draws it.
-                lineAmount *= lerp(1.0, _FaceLine, FaceMask(yaw01, tanPitch));
+                lineAmount *= lerp(1.0, _FaceLine, faceMask);
                 float intensity = lineAmount * sp.z * _LineGain * _Reveal;
                 return float4(lerp(_Color.rgb, _HeadColor.rgb, 0.35) * intensity, intensity);
             }
@@ -406,34 +467,33 @@ Shader "HyperDream/MatrixRain"
             // Code on one surface, fixed in the room. Vertical surfaces: columns that fall, in perspective (columns are
             // cells along the wall, the wall direction snapped to 15 degree steps so they do not shimmer). Floor and
             // ceiling: streaks along the world axis nearest the view direction, running towards the wearer.
-            // Returns (intensity, head flag).
-            float2 CodeLayer(float3 P, float3 N, float3 d, float cw, float seed, float speedMul, float style, float allDown)
+            // Must be called outside divergent branches (it takes screen derivatives).
+            // Returns (intensity, head flag, head cell glow, anti-alias fade).
+            float4 CodeLayer(float3 P, float3 N, float3 d, float cw, float seed, float speedMul, float style, float allDown)
             {
                 float ch = cw * 1.4;
-                float colF, rowF, colSeed;
-                if (abs(N.y) > 0.65)
-                {
-                    bool alongZ = abs(d.z) > abs(d.x);
-                    float sgn = (alongZ ? d.z : d.x) >= 0.0 ? 1.0 : -1.0;
-                    colF = (alongZ ? P.x : P.z) / cw;
-                    rowF = (alongZ ? P.z : P.x) * sgn / ch;
-                    colSeed = floor(colF) + (alongZ ? 977.0 : 1583.0);
-                }
-                else
-                {
-                    const float AZ = 0.2617994;
-                    float az = atan2(N.x, N.z);
-                    float azq = round(az / AZ);
-                    float2 tg = float2(cos(azq * AZ), -sin(azq * AZ));
-                    colF = dot(P.xz, tg) / cw;
-                    rowF = P.y / ch;
-                    colSeed = floor(colF) + azq * 131.0;
-                }
+                // Both mappings are worked out without branching, so the screen derivatives below are defined everywhere.
+                bool flat = abs(N.y) > 0.65;
+                bool alongZ = abs(d.z) > abs(d.x);
+                float sgn = (alongZ ? d.z : d.x) >= 0.0 ? 1.0 : -1.0;
+                const float AZ = 0.2617994;
+                float azq = round(atan2(N.x, N.z) / AZ);
+                float2 tg = float2(cos(azq * AZ), -sin(azq * AZ));
+                float colF = flat ? (alongZ ? P.x : P.z) / cw : dot(P.xz, tg) / cw;
+                float rowF = flat ? (alongZ ? P.z : P.x) * sgn / ch : P.y / ch;
+                float colSeed = floor(colF) + (flat ? (alongZ ? 977.0 : 1583.0) : azq * 131.0);
                 float rowId = floor(rowF);
                 float2 cell = float2(frac(colF), frac(rowF));
 
+                // Cell size on screen along both directions. Where a cell gets smaller than _AaPx pixels (grazing floors,
+                // curved sofas, far walls) the glyphs fade to a dim even tone instead of forming swirl and ring moire.
+                float2 fw = float2(fwidth(colF), fwidth(rowF));
+                float cellPx = 1.0 / max(max(fw.x, fw.y), 1e-4);
+                float aa = smoothstep(_AaPx * 0.5, _AaPx, cellPx);
+
                 float hc = Hash11(colSeed * 1.7 + seed);
-                if (hc > lerp(0.93, 0.66, allDown)) return float2(0.0, 0.0);              // dark gaps between columns (many more on living things)
+                float gapCut = 1.0 - _GapShare;
+                if (hc > lerp(gapCut, min(gapCut, 0.66), allDown)) return float4(0.0, 0.0, 0.0, aa);   // dark gaps between columns (more on living things)
 
                 // Each column has its own character, as in the film: its own speed (slow and fast columns side by side), its
                 // own loop length (some columns show a head only now and then, others carry several), and a second, shorter
@@ -460,8 +520,8 @@ Shader "HyperDream/MatrixRain"
 
                 float roll = floor(_Time.y * _ShimmerRate + Hash21(float2(colSeed, rowId)) * 7.0);
                 float seedG = roll + Hash21(float2(rowId, colSeed * 0.37)) * 100.0 + seed * 13.0;
-                float g = Glyph(style, seedG, cell);
-                float colGain = 0.25 + pow(Hash11(colSeed * 9.1 + seed), 1.6);   // columns differ in brightness
+                float g = lerp(0.35, Glyph(style, seedG, cell), aa);
+                float colGain = 0.25 + pow(Hash11(colSeed * 9.1 + seed), _ColSpread);   // columns differ in brightness
 
                 // Bright moments: now and then a glyph inside a lit column flashes white for a moment (a few per second
                 // across the surface), not only at the heads.
@@ -469,7 +529,9 @@ Shader "HyperDream/MatrixRain"
                 float flash = (trail > 0.05 && Hash21(float2(rowId * 1.37 + flashRoll, colSeed)) > 0.985) ? 1.0 : 0.0;
 
                 float inten = g * (0.22 + trail + isHead * 1.4 + flash * 2.0) * colGain;
-                return float2(inten, max(isHead, flash) * g);
+                float2 q = (cell - 0.5) * float2(1.0, 0.75);
+                float halo = isHead * exp(-dot(q, q) * 6.0) * colGain;    // soft glow around a head cell, wider than the glyph
+                return float4(inten, max(isHead, flash) * g, halo * aa, aa);
             }
 
             // Soft bright glyph specks drifting in the air in front of the surface (depth-of-field look): a few thin
@@ -486,9 +548,13 @@ Shader "HyperDream/MatrixRain"
                     float cs = 0.28 + 0.1 * k;
                     float3 id = floor(Q / cs);
                     if (Hash31(id + k * 17.0) > _Specks) continue;
-                    float3 c = (id + float3(Hash31(id + 3.1), Hash31(id + 7.7), Hash31(id + 11.3))) * cs;
-                    float dd = length(Q - c) / (cs * 0.2);
-                    acc += (1.0 - smoothstep(0.3, 1.0, dd)) * (0.5 + 0.5 * Hash31(id + 5.5));
+                    // Centre kept in the middle of its cell, so the blur never gets cut at the cell border.
+                    float3 c = (id + 0.25 + 0.5 * float3(Hash31(id + 3.1), Hash31(id + 7.7), Hash31(id + 11.3))) * cs;
+                    // Out-of-focus look: nearer specks are bigger and softer, and dimmer per area so they do not flare.
+                    float rad = cs * lerp(0.12, 0.25, saturate(_SpeckSoft / r));
+                    float dd = saturate(length(Q - c) / rad);
+                    float blur = (1.0 - dd * dd); blur *= blur;
+                    acc += blur * (0.5 + 0.5 * Hash31(id + 5.5)) * (cs * 0.15 / rad);
                 }
                 return acc;
             }
@@ -526,7 +592,7 @@ Shader "HyperDream/MatrixRain"
                 if (n > 2) { float2 a = SlotMask(_Mask2, _SilBox[2], _SilView[2], yaw01, tanPitch); if (a.x > r.x) r.z = _SilDist.z; r.xy = float2(max(r.x, a.x), max(r.y, a.y)); }
                 return r;
             }
-            float4 SurfaceLook(float3 O, float3 W, float yaw01, float tanPitch, float fade)
+            float4 SurfaceLook(float3 O, float3 W, float yaw01, float tanPitch)
             {
                 float3 d = normalize(W - O);
                 float3 P;
@@ -573,28 +639,35 @@ Shader "HyperDream/MatrixRain"
                 // down the body and stay readable; the measured normal still gives the shading.
                 N = normalize(lerp(N, normalize(float3(-d.x, 0.0, -d.z) + 1e-5), body));
                 float ndv = saturate(abs(dot(N, d)));
-                float2 sb = SceneBrightness(yaw01, tanPitch);
+                float2 sb = SceneBrightnessDir(d);
                 float boost = lerp(1.0, lerp(_SurfDark, _SurfBright, smoothstep(0.04, 0.5, sb.x)), sb.y);
                 boost = lerp(boost, max(boost, 1.3), body);                  // a body is lit however dark the room
 
                 // People and animals: luminous code figures.
 
-                float inten = 0.0, head = 0.0;
+                // Distance fog: code, lines and stipple dim towards black with distance (lines keep a higher floor), and
+                // near stream heads glow. This is what separates near and far surfaces.
+                float fog01 = 1.0 - smoothstep(_FogNear, _FogFar, hit ? dist : _FarDist);
+                float fog = lerp(_FogMin, 1.0, fog01);
+                float lineFog = lerp(min(1.0, _FogMin * 2.0), 1.0, fog01);
+                float nearHead = 1.0 - smoothstep(0.6, 1.5, dist);
+
+                // On a body the glyphs keep a fine, fixed size on screen (they shrink as the person comes closer), like the film.
+                // The nearer a surface, the finer the code (down to 1 cm cells at arm's length), so close up a face or a hand shows
+                // detail; beyond about 2.5 m the cells keep their normal size. No person detection involved: any surface does this.
+                // The layers are worked out outside the hit branch: they take screen derivatives.
+                float nearMix = 1.0 - smoothstep(1.0, 2.6, dist);
+                float cw = lerp(_CellSize, clamp(dist * 0.011, 0.010, _CellSize), nearMix);
+                float4 a = CodeLayer(P, N, d, cw, 31.0, 1.0, 2.0 * step(0.5, body), step(0.5, body));      // stringy glyphs on living things, all falling
+                float4 b = CodeLayer(P - N * (_Parallax * cw), N, d, cw * 0.5, 47.0, 0.7, lerp(1.0, 2.0, step(0.5, body)), step(0.5, body));
+
+                float inten = 0.0, head = 0.0, headGlow = 0.0;
                 if (hit)
                 {
-                    // On a body the glyphs keep a fine, fixed size on screen (they shrink as the person comes closer), like the film.
-                    // The nearer a surface, the finer the code (down to 1 cm cells at arm's length), so close up a face or a hand shows
-                    // detail; beyond about 2.5 m the cells keep their normal size. No person detection involved: any surface does this.
-                    float nearMix = 1.0 - smoothstep(1.0, 2.6, dist);
-                    float cw = lerp(_CellSize, clamp(dist * 0.011, 0.010, _CellSize), nearMix);
-                    float2 a = CodeLayer(P, N, d, cw, 31.0, 1.0, 2.0 * step(0.5, body), step(0.5, body));      // stringy glyphs on living things, all falling
-                    float2 b = CodeLayer(P - N * (_Parallax * cw), N, d, cw * 0.5, 47.0, 0.7, lerp(1.0, 2.0, step(0.5, body)), step(0.5, body));
-                    float px = 1146.0 * cw / max(dist, 0.3) * max(ndv, 0.25);        // glyph size on screen (about 20 px per degree)
-                    float fa = smoothstep(0.8, 2.5, px);
-                    float fb = smoothstep(0.8, 2.5, px * 0.5);
-                    inten = a.x * fa + 0.5 * b.x * fb;
-                    head = saturate(a.y * fa + b.y * fb);
-                    float range = 1.0 - 0.6 * smoothstep(2.0, _FarDist, dist);
+                    inten = a.x + 0.5 * b.x;
+                    head = saturate(a.y + b.y) * fog01;               // far heads lose their white: far code is plain dim green
+                    headGlow = a.z * nearHead * _NearGlow * boost;
+                    float range = fog;
                     float facing = lerp(1.0 - _FacingShade, 1.0, ndv);
                     // Body: lit from the edges like the film figures (brighter where the surface turns away), shaded in the middle.
                     facing = lerp(facing, 0.6 + 0.8 * pow(1.0 - core, 1.3) + 0.25 * core, body);
@@ -603,7 +676,7 @@ Shader "HyperDream/MatrixRain"
                     if (body > 0.01)
                     {
                         // Mild shading from the camera picture: lit skin and clothes read brighter, hair and shadow darker (volume).
-                        float3 spb = ScenePoint(yaw01, tanPitch);
+                        float3 spb = ScenePointDir(d);
                         float lum = spb.z > 0.0 ? saturate(Lum(spb.xy) * Exposure()) : 0.5;
                         float darkness = 1.0 - smoothstep(0.08, 0.35, lum);      // the rain shows only in the dark parts; lit parts keep just lines and dots
                         inten *= lerp(1.0, 0.04 + 1.3 * darkness, body);
@@ -613,7 +686,7 @@ Shader "HyperDream/MatrixRain"
                     // hands read in the rain. Only within about 2.5 m, so walls in the distance stay as they are.
                     if (nearMix > 0.01)
                     {
-                        float3 spn = ScenePoint(yaw01, tanPitch);
+                        float3 spn = ScenePointDir(d);
                         float lumN = spn.z > 0.0 ? saturate(Lum(spn.xy) * Exposure()) : 0.5;
                         inten *= lerp(1.0, 0.4 + 1.0 * lumN, nearMix * 0.8);
                     }
@@ -627,19 +700,32 @@ Shader "HyperDream/MatrixRain"
                 float figure = 0.0;
                 float spk = Specks(O, d, hit ? dist : _FarDist) * 1.2;
 
-                float4 stipple = SceneStipple(yaw01, tanPitch);
-                float4 lines = ContourLine(yaw01, tanPitch, 1.0);
-                if (zone > 0.01) lines = lerp(lines, ContourLine(yaw01, tanPitch, 2.8) * 1.9, zone);      // bolder lines on living things
+                float4 stipple = SceneStipple(d) * fog;
+                float faceM = FaceMask(yaw01, tanPitch);
+                float4 lines = ContourLine(d, faceM, 1.0);
+                if (zone > 0.01) lines = lerp(lines, ContourLine(d, faceM, 2.8) * 1.9, zone);      // bolder lines on living things
+                lines *= lineFog;
+                lineD *= lineFog;
 
 
                 float3 tint = lerp(_Color.rgb, _HeadColor.rgb, head);
                 float3 col = tint * inten
                            + lerp(_Color.rgb, _HeadColor.rgb, 0.35) * (lineD + figure) + thermalCol * (thermal + glow)
                            + stipple.rgb * _StippleGain * (1.0 + 3.0 * zone) + lines.rgb
-                           + _HeadColor.rgb * spk;
-                col *= vis * fade;
+                           + _HeadColor.rgb * (spk + headGlow);
+                col *= vis;
                 col = pow(saturate(col), _SurfGamma);
                 float alpha = saturate(max(max(col.r, col.g), col.b) * 1.2) * _Cover;
+                // Dark base: where depth finds a surface, the passthrough between the strands is dimmed (black at a capped
+                // alpha), so the code stands out as bright strands on a dark room. Never full black: the room stays readable.
+                alpha = max(alpha, min(_BaseDim, 0.85) * (hit ? 1.0 : 0.0) * vis);
+
+                // Debug (tune.json debugDepth): red = depth at the near clamp (0.2 m), blue = no depth (far or missing).
+                if (_DebugDepth > 0.5)
+                {
+                    if (z <= 0.2001) return float4(0.6, 0.0, 0.0, 0.6);
+                    if (!hit) return float4(0.0, 0.0, 0.6, 0.6);
+                }
                 return float4(col, alpha);
             }
 
@@ -650,11 +736,10 @@ Shader "HyperDream/MatrixRain"
                 float3 d = normalize(i.wpos - centre);
                 float yaw01 = atan2(d.x, d.z) * 0.15915494 + 0.5;
                 float tanPitch = d.y / max(length(d.xz), 0.0001);
-                float fade = saturate((2.2 - abs(tanPitch)) / 0.8);        // fade out toward the poles
 
                 // Until depth is ready (the first seconds, or no scene permission) nothing is drawn: no older look to fall back on.
                 if (_DepthOn < 0.5) return fixed4(0, 0, 0, 0);
-                return fixed4(SurfaceLook(_WorldSpaceCameraPos, i.wpos, yaw01, tanPitch, fade));
+                return fixed4(SurfaceLook(_WorldSpaceCameraPos, i.wpos, yaw01, tanPitch));
             }
             ENDCG
         }
