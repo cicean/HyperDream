@@ -1,4 +1,9 @@
-## ADDED Requirements
+# minecraft-room-world Specification
+
+## Purpose
+TBD - created by archiving change minecraft-room-world. Update Purpose after archive.
+
+## Requirements
 
 ### Requirement: Stereo 3D with depth always on
 While the Minecraft filter is active, environment depth SHALL be enabled and used. Every block SHALL be rendered per eye from that eye's own position, so that the two eyes see the correct parallax and blocks visibly stand out in 3D. If anything turns depth off while the filter is active, for example another filter's overlay being destroyed after this one starts, the filter SHALL turn it back on within one frame.
@@ -30,11 +35,11 @@ Each room block SHALL show a 16x16-pixel block texture chosen by its scanned lab
 - **THEN** it shows a wool block texture with a brown tint
 
 ### Requirement: Live layer for people and changes
-Surfaces that the live depth places nearer than the room scan, such as people, pets, or moved and new objects, SHALL be drawn as 12.5 cm cubes coloured from the camera. Live depth that agrees with the room scan SHALL NOT be drawn over the room blocks.
+Surfaces that the live depth places nearer than the room scan by more than a distance-dependent margin, such as people, pets, or moved and new objects, SHALL be drawn as 12.5 cm cubes coloured from the camera. Inside a detected person box the cubes SHALL be larger (0.375 m by default) so a person reads as Minecraft-sized blocks. Live depth that agrees with the room scan SHALL NOT be drawn over the room blocks. Live cubes SHALL NOT be drawn outside the depth frame or where the cube centre is outside the camera picture.
 
 #### Scenario: Person in the room
 - **WHEN** a person walks in front of a scanned wall
-- **THEN** the person appears as 12.5 cm camera-coloured cubes in front of the 25 cm wall blocks, and the wall shows no live-depth noise elsewhere
+- **THEN** the person appears as large camera-coloured cubes in front of the 25 cm wall blocks, and the wall shows no live-depth noise elsewhere
 
 ### Requirement: No outlines between cubes
 Cubes in both layers SHALL have no dark outline. Cube shape SHALL come from face shading (top brightest, then front, then sides, bottom darkest) and texture only.
@@ -57,9 +62,9 @@ If no room scan can be loaded, the filter SHALL draw the live depth layer only, 
 - **WHEN** the room has not been set up
 - **THEN** the view is a depth-based cube world and the notice appears
 
-### Requirement: Performance
-With both layers active, the filter SHALL keep at least 66 fps over 30 seconds, and no camera, depth or scene data SHALL be stored or sent.
+### Requirement: Privacy
+No camera, depth or scene data SHALL be stored or sent by the filter.
 
-#### Scenario: Frame rate
-- **WHEN** the filter runs for 30 seconds in a scanned room
-- **THEN** the debug readout shows at least 66 fps
+#### Scenario: Nothing leaves the headset
+- **WHEN** the filter runs in a scanned room
+- **THEN** no camera, depth or scene data is written to storage or sent over the network

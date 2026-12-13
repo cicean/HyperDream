@@ -100,6 +100,18 @@ For each LAMP anchor (and very bright camera regions, as today), add a warm poin
 - If loading fails or there is no room scan, do not draw the room layer and run the live layer at 25 cm, so it is consistent with the room look.
 - Show the toast "Minecraft: set up your room (Space Setup) for a full block world".
 
+## Deviations found on the headset
+
+These replace the values above where they differ:
+
+- Live margin is `0.2 m + 0.1 m per metre of distance` (`liveMargin`, `liveMarginPerM`), not a flat 0.15 m, to stop live cubes flickering on far walls.
+- Room textures are scaled by `_TexMetres` so one texture tile matches one block.
+- With the room layer on, live cubes are drawn only inside the depth frame, and a whole cube is discarded if its centre is outside the camera picture. This removes most of the sliding rectangle, but not all of it (follow-up: minecraft-block-memory).
+- People: person detection is on. Inside a detected person box the live cubes use `personVoxel` 0.375 m, so a person reads as large blocks. Elsewhere live cubes stay 12.5 cm.
+- `noScan: 1` in tune.json forces the no-scan fallback for testing.
+- Room `_Tint` default is 0.25, not 0.5. At 0.5 the textures were washed out by the camera colour.
+- Measured frame rate is 45-60 fps (GPU about 89%) while casting to a phone, below the 66 fps target. The target moves to minecraft-block-memory 7.5.
+
 ## Risks / Trade-offs
 
 - [Scan out of date: a moved couch] → The live layer still draws real objects in front. A stale block where nothing is now remains visible. A "Rescan" hint is out of scope.

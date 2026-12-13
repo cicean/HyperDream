@@ -33,3 +33,11 @@
 - [ ] 6.4 Stereo and side faces of blocks at an angle; room corner with `voxelAO` 1 vs 0; block at a camera edge with `stereoColour` 1 vs 0
 - [ ] 6.5 Record an FPS baseline (VrApi FPS and GPU %, casting off, same scene and pose) for `blockMemory`, `voxelAO` and `stereoColour` each on and off, plus `voxelSize` 0.125 / 0.25 / 0.5; write the table into design.md
 - [ ] 6.6 Choose defaults from the checks and the FPS table, with the wearer's agreement; update design.md and the spec if behaviour differs
+
+## 7. Carried over from minecraft-room-world (archived)
+
+- [ ] 7.1 Room blocks stay fixed to the room during head turns and walking (room-world 3.3)
+- [ ] 7.2 Warm stepped light from scanned LAMP anchors, checked with a scanned lamp (room-world 4.4)
+- [ ] 7.3 No-scan fallback: with `noScan: 1` or no room scan, live layer at 25 cm and the Space Setup notice shows (room-world 5.3)
+- [ ] 7.4 Room-layer acceptance on the headset: walls straight and still, furniture readable as blocks, a person in front, no grid lines; screenshots reviewed by the wearer (room-world 6.2)
+- [ ] 7.5 Reach at least 66 fps over 30 s with the room layer and live layer (measured 45-60 fps, GPU about 89%, while casting), or agree a new target with the wearer
