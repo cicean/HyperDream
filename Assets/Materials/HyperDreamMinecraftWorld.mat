@@ -37,10 +37,12 @@ Material:
     - _Keep: 0.25
     - _LightFloor: 0.25
     - _LightSteps: 6
+    - _LiveMargin: 0.2
+    - _LiveMarginPerM: 0.1
     - _Reveal: 1
     - _Saturation: 1.4
     - _Size: 0.03
-    - _Voxel: 0.08
+    - _Voxel: 0.125
     m_Colors: []
   m_BuildTextureStacks: []
   m_AllowLocking: 1

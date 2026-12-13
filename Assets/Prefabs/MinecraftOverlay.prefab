@@ -47,3 +47,9 @@ MonoBehaviour:
   template: {fileID: 2100000, guid: 7c43dde7b733e9f4d88af844a62924c7, type: 2}
   radius: 2
   revealSeconds: 2
+  roomTemplate: {fileID: 2100000, guid: 9d13d4b297f124bb188abe2fd39fd477, type: 2}
+  blockTable: {fileID: 11400000, guid: 96e17c5a1b83746a3aef6c337d5c3b10, type: 2}
+  liveVoxelWithRoom: 0.125
+  liveVoxelWithoutRoom: 0.25
+  personVoxel: 0.375
+  personDepthPad: 0.35
