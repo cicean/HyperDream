@@ -311,6 +311,7 @@ namespace HyperDream.EditorTools
             mat.SetFloat("_FaceMax", 0.95f);
             mat.SetFloat("_FaceLine", 0.5f);
             mat.SetFloat("_FaceRain", 0.3f);
+            mat.SetFloat("_BaseDim", 0.2f);     // lighter veil so the lifted shadows and boosted greens show (tune "baseDim")
             EditorUtility.SetDirty(mat);
 
             var root = new GameObject("MatrixOverlay");
