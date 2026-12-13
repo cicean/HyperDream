@@ -37,13 +37,36 @@ namespace HyperDream
         public IReadOnlyList<TrackedBox> Tracks => tracks;
 
         public static float Overlap(float ax, float ay, float aw, float ah, float bx, float by, float bw, float bh)
+            => Overlap(ax, ay, aw, ah, bx, by, bw, bh, 0f);
+
+        static float Overlap(float ax, float ay, float aw, float ah, float bx, float by, float bw, float bh, float minCoverageOfFirst)
         {
             var ix = System.Math.Min(ax + aw, bx + bw) - System.Math.Max(ax, bx);
             var iy = System.Math.Min(ay + ah, by + bh) - System.Math.Max(ay, by);
-            if (ix <= 0f || iy <= 0f) return 0f;
+            if (ix <= 0f || iy <= 0f || ix < aw * minCoverageOfFirst || iy < ah * minCoverageOfFirst) return 0f;
             var inter = ix * iy;
             var union = aw * ah + bw * bh - inter;
             return union <= 0f ? 0f : inter / union;
+        }
+
+        public static int FindRefinement(
+            (float x, float y, float w, float h) target, int targetClass,
+            (float x, float y, float w, float h) crop,
+            IList<(float x, float y, float w, float h, float score)> candidates,
+            IList<int> classes, bool classAgnostic, out float bestScore)
+        {
+            var best = -1;
+            bestScore = 0.3f;
+            for (var i = 0; i < candidates.Count; i++)
+            {
+                if (!classAgnostic && classes[i] != targetClass) continue;
+                var c = candidates[i];
+                // IoU alone can accept a crop that sees only half of the tracked object.
+                var overlap = Overlap(target.x, target.y, target.w, target.h,
+                    crop.x + c.x * crop.w, crop.y + c.y * crop.h, c.w * crop.w, c.h * crop.h, minCoverageOfFirst: 0.6f);
+                if (overlap > bestScore) { best = i; bestScore = overlap; }
+            }
+            return best;
         }
 
         /// <summary>Replaces the tracks with the new detections (x, y, w, h, score), reusing ids where boxes overlap.</summary>

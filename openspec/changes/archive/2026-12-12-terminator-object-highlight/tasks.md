@@ -1,5 +1,7 @@
 # Tasks
 
+**Archive disposition:** Outstanding work was transferred to `../../terminator-follow-up/tasks.md` and `../../improve-object-outline-fidelity/tasks.md`. The unchecked boxes below remain unverified; transfer is not completion.
+
 ## 1. Detector: objects with classes
 
 - [x] 1.1 Detector outputs a second, object-only result (all classes except person and animals) with class id; classes are carried by index through a second `DetectionTracker` (no change to `TrackedBox`)
@@ -16,9 +18,10 @@
 - [x] 3.1 Shader `HyperDream/ObjectOutline`: blur + Sobel on the box crop, inside-ellipse mask, solid/dashed by edge strength, radial draw-on, fade
 - [x] 3.2 `ObjectHighlight` component: places the outline quad on the scanned object in room space with follow/lead smoothing; hides when no camera texture (first version, driven by `GazeScan`)
 - [x] 3.3 Re-drive `ObjectHighlight` from `ScanQueue`; outline timeline: traced over 0.8 s with a bright pen point, hold 0.35 s, fade 0.25 s (slowed from the clip so the drawing can be seen)
-- [ ] 3.4 Occlusion dashes (done: fallback with nearer-box overlap in `ObjectOutline` + `PersonDetector`; open: environment-depth input): shader input for environment depth; dashed where scene depth is more than 0.25 m nearer than the object's median depth; fallback to edge strength + nearer-box overlap when depth is not ready; enable depth only while scanning in the Terminator filter
-- [ ] 3.5 Verify on device on a row of objects (chairs/bottles/bikes): one at a time in sweep order, outline flashes then disappears, hidden parts dashed, fps; if the contour is too noisy do 3.6
-- [ ] 3.6 (conditional) Swap in `yolo11n-seg` and feed the mask to the outline shader
+- [ ] 3.4 Check two overlapping household props: visible edges stay solid and hidden edges appear dashed. Develop environment-depth support only if the current silhouette-based presentation fails this check.
+- [ ] 3.5 Use the `improve-object-outline-fidelity` cast to verify scan order, progressive reveal, fade and frame rate on a row of objects; score edge fit in the new change.
+
+3.6 retired as superseded: segmentation masks already feed the contour renderer. The original shader-specific path is not a remaining deliverable.
 
 ## 4. Scan text
 
@@ -30,9 +33,9 @@
 
 - [x] 5.1 `HudTypeSound`: generate 3 click clips + beep, pooled sources, pitch jitter, 30/s limit, volume and mute setting
 - [x] 5.2 `TerminatorHud` calls it per newly revealed character (not on number refresh); beep when a table completes; test the rate limiter in edit mode
-- [ ] 5.3 Verify on device that sound is audible and not annoying; optional `AudioClip[]` override for a user sample
+- [ ] 5.3 Have the wearer listen to the typing clicks and record whether they are audible and comfortable. No custom sample work unless needed after review.
 
 ## 6. Wrap-up
 
 - [x] 6.1 Add components to `HyperDreamSceneBuilder`, rebuild the scene, run edit-mode tests
-- [ ] 6.2 Device check of the whole clip sequence (3–8 s of the clip is the target look); update CHANGELOG
+- [ ] 6.2 Compare the complete scan sequence in the shared cast against 3–8 s of the reference; record findings and update CHANGELOG.

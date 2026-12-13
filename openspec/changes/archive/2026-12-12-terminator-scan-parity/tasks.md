@@ -1,11 +1,12 @@
 # Tasks
 
+**Archive disposition:** Outstanding work was transferred to `../../terminator-follow-up/tasks.md`. The unchecked boxes below remain unverified; transfer is not completion.
+
 Nothing here is started. Section 0 waits for the review of the proposal and design.
 
 ## 0. Review
 
-- [ ] 0.1 Review `template-analysis.md`, `proposal.md`, `design.md`, `specs/…/spec.md`; answer the five questions in the proposal
-- [ ] 0.2 If question 2 is "pose model": confirm the download of the `yolo11n-pose` weights and the export on this machine
+0.1–0.2 retired as historical setup steps. The branch already includes `Assets/Models/yolo11n-pose-416.onnx`; no local export or retrospective sign-off is required.
 
 ## 1. Scan order (rubric 5)
 
@@ -43,10 +44,12 @@ Nothing here is started. Section 0 waits for the review of the proposal and desi
 
 - [x] 6.1 Two-in-a-row gate at score 0.5 (the detector threshold itself stays 0.4)
 - [x] 6.2 Scene builder wiring, rebuild, edit-mode tests
-- [ ] 6.3 Rubric scoring on device: record, cut frame sheets, compare with the film; target at least 70 / 100; write the result into this file
-- [ ] 6.4 Update `terminator-object-highlight` tasks 3.3–3.6 (superseded or done) and the CHANGELOG
+- [ ] 6.3 Score the original film rubric on device; reuse shared footage where applicable, capture missing scenes separately, and record the score here (target at least 70 / 100).
+- [ ] 6.4 Cross-check `terminator-object-highlight` tasks 3.3–3.6 after its device trial and update the CHANGELOG.
 
 ## 7. Review round 2 (2026-12-07)
+
+Wearer review: 3.5, 4.4, 7.3 and 7.4 stay open here for separate follow-up; they are not prerequisites for `improve-object-outline-fidelity`.
 
 - [x] 7.1 Remove the person target frame, `TARGET` / `PERSON` labels, standing criteria table and empty red zoom rectangle
 - [x] 7.2 (superseded by 7.5) Head analysis only when the head region is at least 3.5 % of the camera image height

@@ -27,6 +27,9 @@ namespace HyperDream
         [SerializeField] Material outlineMaterial;
         [SerializeField, Range(0f, 1f)] float objectScoreThreshold = 0.08f;   // low: unknown things land on the nearest COCO class, so more of the scene gets scanned
         [SerializeField] PassthroughCameraAccess camera_;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        readonly StereoCornerProbe stereoCorners = new StereoCornerProbe();
+#endif
         [SerializeField] CameraFrameDisplay display;
         [SerializeField] Transform boxParent;
         [Tooltip("Model runs this many times per second, not every frame.")]
@@ -97,18 +100,25 @@ namespace HyperDream
         {
             public Vector3 TargetLL, TargetUR, ShownLL, ShownUR;
             public Vector3 VelLL, VelUR;
+            public OutlineQuad OutlineTarget, OutlineShown, OutlineVelocity;
             public float LastUpdate, LastSeen;
             public Rect View;
             public int Id, ClassId;
             public Texture2D Mask;       // silhouette of this object (80x80, y up), from the segmentation model
             public byte[] MaskData;
-            public readonly ContourFilter Contour = new ContourFilter();
+            public readonly ContourFilter Contour = new ContourFilter(alignWholeLoop: true);
             public float RefinedAt = -100f;    // when a run on a zoomed crop last gave this object its outline
+            public float RefineAttemptAt = -100f;
         }
         bool active, busy;
         float nextRun, lastSeen, lastLogTime;
         int lastLoggedCount = -1, frameCount;
         float frameTime;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        OutlineDiagnostics diagnostics;
+        int diagnosticMode;
+        int diagnosticTuningVersion = -1;
+#endif
 
         public bool Active
         {
@@ -243,13 +253,63 @@ namespace HyperDream
         {
             frameCount++;
             frameTime += Time.unscaledDeltaTime;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (diagnosticTuningVersion != LiveTuning.Version)
+            {
+                diagnosticTuningVersion = LiveTuning.Version;
+                var tuningMode = Mathf.RoundToInt(LiveTuning.Get("outlineDiag", -1f));
+                if (tuningMode >= 0) diagnosticMode = Mathf.Clamp(tuningMode, 0, 4);
+            }
+            if (active && OVRInput.GetDown(OVRInput.Button.Two, OVRInput.Controller.LTouch))
+                diagnosticMode = (diagnosticMode + 1) % 5;
+            if (active && camera_ != null && boxParent != null)
+            {
+                diagnostics ??= new OutlineDiagnostics(boxParent, camera_);
+                diagnostics.Update(diagnosticMode, LiveTuning.Get("outlineDiagCrop", 0f) > 0.5f);
+            }
+            else diagnostics?.Update(0, false);
+#endif
             if (active) UpdateBoxes();
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (diagnostics != null && diagnostics.AwaitingDisplay)
+            {
+                if (diagnostics.IsAwaitingDisplay(scan.Current)) diagnostics.CaptureDisplay(highlight);
+                else diagnostics.Abort("captured object is no longer being displayed");
+            }
+            if (diagnostics != null && diagnostics.Showing)
+            {
+                highlight?.Hide();
+                living?.Hide();
+            }
+            var diagnosticClass = Mathf.RoundToInt(LiveTuning.Get("outlineDiagClass", -1f));
+            var diagnosticTargetReady = active && diagnostics != null && diagnostics.WantsCapture &&
+                scan.Current != 0 && scan.Current < LivingKey &&
+                objects.TryGetValue(scan.Current, out var diagnosticObject) &&
+                (diagnosticClass < 0 || diagnosticObject.ClassId == diagnosticClass);
+            // Let any in-flight inference finish before the short fully revealed outline window.
+            if (diagnosticTargetReady && ObjectScan.OutlineProgress(scan.ScanTime) < 1f) return;
+#endif
             if (!active || busy || worker == null || Time.unscaledTime < nextRun) return;
             if (camera_ == null || !camera_.enabled || !camera_.IsPlaying) return;
             var texture = camera_.GetTexture();
             if (texture == null) return;
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (diagnosticTargetReady && ObjectScan.OutlineProgress(scan.ScanTime) >= 1f &&
+                ObjectScan.OutlineAlpha(scan.ScanTime) > 0f)
+            {
+                if (display == null || camera_ != display.LeftCamera)
+                {
+                    diagnostics.Abort("detector is not using the left camera");
+                    return;
+                }
+                if (!camera_.IsUpdatedThisFrame) return;
+                nextRun = Time.unscaledTime + 1f / Mathf.Max(0.5f, LiveTuning.Get("detectRate", detectionsPerSecond));
+                Run(texture, diagnostics.WantsCrop ? scan.Current : 0, scan.Current);
+                return;
+            }
+#endif
             nextRun = Time.unscaledTime + 1f / Mathf.Max(0.5f, LiveTuning.Get("detectRate", detectionsPerSecond));
             Run(texture, PickRefine());
         }
@@ -260,14 +320,14 @@ namespace HyperDream
         int PickRefine()
         {
             if (Time.unscaledTime < nextRefine) return 0;
-            if (scan.Current != 0 && scan.Current < LivingKey && objects.TryGetValue(scan.Current, out var cur) && Time.unscaledTime - cur.RefinedAt > 2.5f && Time.unscaledTime - cur.LastSeen < 1.5f)
+            if (scan.Current != 0 && scan.Current < LivingKey && objects.TryGetValue(scan.Current, out var cur) && Time.unscaledTime - cur.RefineAttemptAt > 2.5f && Time.unscaledTime - cur.LastSeen < 1.5f)
                 return cur.Id;
             if (targets.Count > 0) return 0;                       // people first: no spare runs while one is being followed
             var best = 0; var bestD = float.MaxValue;
             foreach (var kv in objects)
             {
                 var o = kv.Value;
-                if (Time.unscaledTime - o.RefinedAt < 6f || Time.unscaledTime - o.LastSeen > 1.0f || o.View.width < 0.06f || o.View.height < 0.06f) continue;
+                if (Time.unscaledTime - o.RefineAttemptAt < 6f || Time.unscaledTime - o.LastSeen > 1.0f || o.View.width < 0.06f || o.View.height < 0.06f) continue;
                 var dx = o.View.center.x - 0.5f; var dy = o.View.center.y - 0.5f;
                 var d = dx * dx + dy * dy;
                 if (d < bestD) { bestD = d; best = kv.Key; }
@@ -277,7 +337,7 @@ namespace HyperDream
         float nextRefine;
 
 
-        async void Run(Texture texture, int refineId = 0)
+        async void Run(Texture texture, int refineId = 0, int diagnosticTarget = 0)
         {
             busy = true;
             var started = Time.realtimeSinceStartup;
@@ -295,19 +355,37 @@ namespace HyperDream
                     cropView = new Rect(Mathf.Clamp(rv.center.x - cw / 2f, 0f, 1f - cw), Mathf.Clamp(rv.center.y - ch / 2f, 0f, 1f - ch), cw, ch);
                 }
                 var refining = refineObject != null;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (diagnosticTarget != 0)
+                {
+                    if (pose.rotation == default)
+                    {
+                        diagnostics.Abort("camera capture pose is unavailable");
+                        return;
+                    }
+                    texture = await diagnostics.Begin(texture, pose, cropView, diagnosticTarget, ObjectScan.Name(objects[diagnosticTarget].ClassId));
+                    if (texture == null) return;
+                }
+#endif
                 letterboxMaterial.SetFloat("_Pad", refining ? 0f : Pad);
                 letterboxMaterial.SetVector("_Crop", new Vector4(cropView.x, cropView.y, cropView.width, cropView.height));
                 Graphics.Blit(texture, input, letterboxMaterial);
 
                 using var tensor = new Tensor<float>(new TensorShape(1, 3, Size, Size));
                 TextureConverter.ToTensor(input, tensor, default);
-                // Brightness of this very frame, for snapping the outlines to the real edges.
+                // Colour of this very (unfiltered) frame, for snapping the outlines to the real edges.
                 using (var rgb = await tensor.ReadbackAndCloneAsync())
                 {
                     var data = rgb.DownloadToArray();
-                    if (frameLuminance == null) frameLuminance = new float[Size * Size];
-                    var plane = Size * Size;
-                    for (var k = 0; k < plane; k++) frameLuminance[k] = (data[k] + data[plane + k] + data[2 * plane + k]) * (1f / 3f);
+                    if (frameLuminance == null) frameLuminance = new float[3 * Size * Size];
+                    if (LiveTuning.Get("snapColor", 1f) >= 0.5f)
+                        System.Array.Copy(data, frameLuminance, 3 * Size * Size);
+                    else
+                    {
+                        var plane = Size * Size;
+                        for (var k = 0; k < plane; k++)
+                            frameLuminance[k] = frameLuminance[plane + k] = frameLuminance[2 * plane + k] = (data[k] + data[plane + k] + data[2 * plane + k]) * (1f / 3f);
+                    }
                 }
                 if (refining && refineObject.ClassId >= FastClass && fastWorker != null)
                 {
@@ -353,7 +431,11 @@ namespace HyperDream
                 if (active && pose.rotation != default)
                 {
                     ShowObjectTracks(foundObjects, objectClassIds, pose, objMasks);
-                    if (fastWorker != null && Time.unscaledTime >= nextFast && targets.Count == 0)
+                    var runFast = Time.unscaledTime >= nextFast && targets.Count == 0;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    runFast |= diagnosticTarget >= FastIdOffset && diagnosticTarget < LivingKey;
+#endif
+                    if (fastWorker != null && runFast)
                         await RunFast(tensor, pose, found, foundObjects);
                     // Match people between updates in room angles (yaw/pitch seen from the camera), not in image
                     // coordinates: when the head turns, everyone shifts in the image, but not in the room.
@@ -419,7 +501,13 @@ namespace HyperDream
                 Debug.LogWarning("[HyperDream] person detection failed: " + e);
                 worker = null;
             }
-            finally { busy = false; }
+            finally
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (diagnostics != null && diagnostics.Pending) diagnostics.Abort("captured object was not matched by inference");
+#endif
+                busy = false;
+            }
         }
 
         static List<(float x, float y, float w, float h, float score)> ToImageBoxes(Tensor<float> coords, Tensor<float> scores, Tensor<float> classes, out List<int> classIds, float pad = Pad)
@@ -462,10 +550,13 @@ namespace HyperDream
                 var t = tracks[i];
                 var ll = corners[i].lowerLeft;
                 var ur = corners[i].upperRight;
+                var v = found[i];
+                var outlineQuad = new OutlineQuad(FramePoint(v.x, v.y, pose), FramePoint(v.x + v.w, v.y, pose),
+                    FramePoint(v.x, v.y + v.h, pose), FramePoint(v.x + v.w, v.y + v.h, pose));
                 var oid = t.Id + idOffset;
                 if (!objects.TryGetValue(oid, out var o))
                 {
-                    o = new ObjectTarget { Id = oid, ShownLL = ll, ShownUR = ur };
+                    o = new ObjectTarget { Id = oid, ShownLL = ll, ShownUR = ur, OutlineShown = outlineQuad };
                     objects[oid] = o;
                 }
                 if (o.LastUpdate > 0f)
@@ -473,14 +564,25 @@ namespace HyperDream
                     var dt = Mathf.Max(0.05f, Time.unscaledTime - o.LastUpdate);
                     o.VelLL = Vector3.Lerp(o.VelLL, ClampSpeed((ll - o.TargetLL) / dt), 0.6f);
                     o.VelUR = Vector3.Lerp(o.VelUR, ClampSpeed((ur - o.TargetUR) / dt), 0.6f);
+                    o.OutlineVelocity = OutlineQuad.Lerp(o.OutlineVelocity,
+                        ((outlineQuad - o.OutlineTarget) * (1f / dt)).ClampMagnitude(3f), 0.6f);
                 }
                 o.LastUpdate = Time.unscaledTime;
                 o.TargetLL = ll;
                 o.TargetUR = ur;
+                o.OutlineTarget = outlineQuad;
                 o.View = new Rect(found[i].x, found[i].y, found[i].w, found[i].h);
                 o.ClassId = classIds[i];
                 UpdateMask(ref o.Mask, ref o.MaskData, maskData, i);
-                if (Time.unscaledTime - o.RefinedAt > (fast ? 10f : 6f) || !o.Contour.Has) TraceContour(o.Contour, maskData, i, o.View);
+                var updateContour = Time.unscaledTime - o.RefinedAt > (fast ? 10f : 6f) || !o.Contour.Has;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (diagnostics != null && diagnostics.IsTarget(oid))
+                {
+                    TraceContour(o.Contour, maskData, i, o.View, true, diagnostics, oid, updateContour);
+                    updateContour = false;
+                }
+#endif
+                if (updateContour) TraceContour(o.Contour, maskData, i, o.View, true);
                 o.LastSeen = Time.unscaledTime + (fast ? 4f : 0f);               // the class-agnostic pass only runs every few seconds: keep what it found
             }
         }
@@ -550,28 +652,29 @@ namespace HyperDream
         // The zoomed run: find the same object in the crop, trace its mask, put the line back in the object's own box coordinates.
         void RefineObject(ObjectTarget o, Rect crop, List<(float x, float y, float w, float h, float score)> found, List<int> classIds, Tensor<float> masks)
         {
-            var best = -1; var bestScore = 0.3f;
-            for (var k = 0; k < found.Count; k++)
+            var best = DetectionTracker.FindRefinement(
+                (o.View.x, o.View.y, o.View.width, o.View.height), o.ClassId,
+                (crop.x, crop.y, crop.width, crop.height), found, classIds, o.ClassId >= FastClass, out var bestOverlap);
+            o.RefineAttemptAt = Time.unscaledTime;
+            if (best < 0 || masks == null)
             {
-                var f = found[k];
-                var full = new Rect(crop.x + f.x * crop.width, crop.y + f.y * crop.height, f.w * crop.width, f.h * crop.height);
-                var ix = Mathf.Max(0f, Mathf.Min(full.xMax, o.View.xMax) - Mathf.Max(full.x, o.View.x));
-                var iy = Mathf.Max(0f, Mathf.Min(full.yMax, o.View.yMax) - Mathf.Max(full.y, o.View.y));
-                var inter = ix * iy;
-                var iou = inter / Mathf.Max(1e-6f, full.width * full.height + o.View.width * o.View.height - inter);
-                var score = iou + (classIds[k] == o.ClassId ? 0.15f : 0f);
-                if (score > bestScore) { bestScore = score; best = k; }
+                Debug.Log($"[HyperDream] refine: no usable zoomed crop for {ObjectScan.Name(o.ClassId)} #{o.Id} box {o.View.width:F2}x{o.View.height:F2}");
+                return;
             }
-            o.RefinedAt = Time.unscaledTime;           // also when nothing matched: do not retry at once
-            if (best < 0 || masks == null) { Debug.Log("[HyperDream] refine: no match in the zoomed crop for " + ObjectScan.Name(o.ClassId)); return; }
             var data = masks.DownloadToArray();
             if ((best + 1) * MaskSize * MaskSize > data.Length) return;
             var mask = new float[MaskSize * MaskSize];
             System.Array.Copy(data, best * MaskSize * MaskSize, mask, 0, mask.Length);
             var b = found[best];
-            var pts = ContourTracer.Trace(mask, MaskSize, b.x, b.y, b.w, b.h, 0f, 1, 1, 0.58f);   // a zoomed mask is fine enough: little blur, little rounding, a slightly tighter level
-            pts = ContourTracer.Snap(pts, b.x, b.y, b.w, b.h, frameLuminance, Size, 0f, 5f);
-            if (pts == null) { Debug.Log("[HyperDream] refine: the zoomed mask gave no contour"); return; }
+            var pts = ContourTracer.Trace(mask, MaskSize, b.x, b.y, b.w, b.h, 0f, 1, 1, 0.58f, preserveObjectCorners: true);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            var traced = pts;
+#endif
+            pts = ContourTracer.Snap(pts, b.x, b.y, b.w, b.h, frameLuminance, Size, 0f, LiveTuning.Get("snapRadiusRefine", 8f), rejectNarrowEdges: true);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (pts != null) diagnostics?.Complete(o.Id, mask, MaskSize, new Rect(b.x, b.y, b.w, b.h), 0f, 0.58f, traced, pts);
+#endif
+            if (pts == null) { Debug.Log($"[HyperDream] refine: the zoomed mask gave no contour for {ObjectScan.Name(o.ClassId)} #{o.Id}"); return; }
             // crop-box-relative -> full view -> relative to the object's box
             var mapped = new float[pts.Length];
             for (var i = 0; i < pts.Length / 2; i++)
@@ -582,20 +685,32 @@ namespace HyperDream
                 mapped[i * 2 + 1] = (vy - o.View.y) / o.View.height;
             }
             o.Contour.Replace(ContourTracer.StartAtTopClockwise(mapped));
-            Debug.Log($"[HyperDream] refine: {ObjectScan.Name(o.ClassId)} outline from a {crop.width:F2}x{crop.height:F2} crop (match {bestScore:F2})");
+            o.RefinedAt = Time.unscaledTime;
+            Debug.Log($"[HyperDream] refine: {ObjectScan.Name(o.ClassId)} #{o.Id} box {o.View.width:F2}x{o.View.height:F2} " +
+                $"to {b.w * crop.width:F2}x{b.h * crop.height:F2} in a {crop.width:F2}x{crop.height:F2} crop (overlap {bestOverlap:F2})");
         }
 
         // Traces the contour of detection `row` of the mask tensor and hands it to the target's steady contour.
         static int traceSuccesses, traceFailures;
-        static float[] frameLuminance;      // the model input as brightness, 416 x 416, row 0 at the top: what the outlines snap to
-        static void TraceContour(ContourFilter filter, float[] data, int row, Rect view)
+        static float[] frameLuminance;      // the model input as R, G, B planes, 416 x 416 each, row 0 at the top: what the outlines snap to
+        static void TraceContour(ContourFilter filter, float[] data, int row, Rect view, bool objectOutline = false
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            , OutlineDiagnostics capture = null, int captureId = 0, bool updateFilter = true
+#endif
+        )
         {
             if (data == null || (row + 1) * MaskSize * MaskSize > data.Length || view.width <= 0f || view.height <= 0f) return;
             var mask = new float[MaskSize * MaskSize];
             System.Array.Copy(data, row * MaskSize * MaskSize, mask, 0, mask.Length);
-            var pts = ContourTracer.Trace(mask, MaskSize, view.x, view.y, view.width, view.height, Pad);
-            pts = ContourTracer.Snap(pts, view.x, view.y, view.width, view.height, frameLuminance, Size, Pad);   // onto the real edge of the camera image
+            var traced = ContourTracer.Trace(mask, MaskSize, view.x, view.y, view.width, view.height, Pad,
+                blurPasses: objectOutline ? 1 : 2, preserveObjectCorners: objectOutline);
+            var pts = ContourTracer.Snap(traced, view.x, view.y, view.width, view.height, frameLuminance, Size, Pad, objectOutline ? LiveTuning.Get("snapRadius", 9f) : 7f, rejectNarrowEdges: objectOutline);
             if (pts == null) traceFailures++; else traceSuccesses++;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (capture != null && pts != null)
+                capture.Complete(captureId, mask, MaskSize, view, Pad, 0.5f, traced, pts);
+            if (!updateFilter) return;
+#endif
             filter.OnDetection(pts);
         }
 
@@ -663,6 +778,7 @@ namespace HyperDream
                 var lead = Mathf.Min(Time.unscaledTime - o.LastUpdate, 0.5f) + predict;
                 o.ShownLL = Vector3.Lerp(o.ShownLL, o.TargetLL + o.VelLL * lead, follow);
                 o.ShownUR = Vector3.Lerp(o.ShownUR, o.TargetUR + o.VelUR * lead, follow);
+                o.OutlineShown = OutlineQuad.Lerp(o.OutlineShown, o.OutlineTarget + o.OutlineVelocity * lead, follow);
                 o.Contour.Tick(Time.unscaledDeltaTime);
                 if (!ShowBoxes) continue;
                 var onPerson = false;
@@ -698,7 +814,11 @@ namespace HyperDream
                 if (id >= LivingKey) return 2;                                             // people and animals
                 return objects.TryGetValue(id, out var po) && po.View.width * po.View.height >= 0.08f ? 1 : 0;   // then big things
             };
-            scan.Update(Time.unscaledDeltaTime, scanCandidates);
+            var scanDeltaTime = Time.unscaledDeltaTime;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (diagnostics != null && diagnostics.HoldScan) scanDeltaTime = 0f;
+#endif
+            scan.Update(scanDeltaTime, scanCandidates);
             // Search mode (the HUD shows TARGET NOT ACQUIRED when nothing is being scanned): tell it where the targets are, in view fractions.
             {
                 var planeW = Mathf.Max(0.1f, PlaneWidth(d));
@@ -774,13 +894,50 @@ namespace HyperDream
             if (!show)
             {
                 highlight?.Hide();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                stereoCorners.Hide();
+#endif
                 TerminatorHud.ObjectScanned = false;
                 return;
             }
             if (highlight == null) highlight = new ObjectHighlight(boxParent);
             // The contour is dashed where it runs inside the real silhouette of a nearer target (a lower bottom edge), never just because boxes overlap.
-            highlight.Set(sll, sur, shown.Id, shown.ClassId, shown.Contour, HiddenPoints(shown.Contour, shown.View, shown.Id, -1), scan.ScanTime, 1f);
+            var q = shown.OutlineShown;
+            var localQuad = new OutlineQuad(boxParent.InverseTransformPoint(q.LowerLeft), boxParent.InverseTransformPoint(q.LowerRight),
+                boxParent.InverseTransformPoint(q.UpperLeft), boxParent.InverseTransformPoint(q.UpperRight));
+            if (localQuad.LowerLeft.z <= 0.1f || localQuad.LowerRight.z <= 0.1f ||
+                localQuad.UpperLeft.z <= 0.1f || localQuad.UpperRight.z <= 0.1f)
+            {
+                highlight.Hide();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                stereoCorners.Hide();
+#endif
+                TerminatorHud.ObjectScanned = false;
+                return;
+            }
+            var useQuad = true;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            useQuad &= LiveTuning.Get("outlineQuadProjection", 1f) > 0.5f;
+#endif
+            var contour = shown.Contour;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (diagnostics != null && diagnostics.IsAwaitingDisplay(shown.Id) && diagnostics.FullFrameContour.Has)
+                contour = diagnostics.FullFrameContour;
+#endif
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            var eyeSpace = LiveTuning.Get("outlineStereoCorners", 0f) > 0.5f && display != null;
+            stereoCorners.Track(shown.Id);
+            highlight.SuppressOutline = eyeSpace;
+            if (eyeSpace) stereoCorners.Draw(display); else stereoCorners.Hide();
+#endif
+            highlight.Set(sll, sur, shown.Id, shown.ClassId, contour, HiddenPoints(contour, shown.View, shown.Id, -1),
+                scan.ScanTime, 1f, useQuad ? localQuad : (OutlineQuad?)null);
             TerminatorHud.ObjectScanned = true;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (LiveTuning.Get("outlineStereoCorners", 0f) > 0.5f && display != null && display.RightCamera != null &&
+                display.RightCamera.enabled && display.RightCamera.IsPlaying && contour.Has)
+                stereoCorners.TrySample(camera_, display.RightCamera, q, contour.Shown, shown.Id, ObjectScan.Name(shown.ClassId));
+#endif
         }
 
         bool HeadBox(ObjectTarget o, float d, out Vector3 ll, out Vector3 ur) => HeadRect(o.ShownLL, o.ShownUR, d, out ll, out ur);
@@ -857,6 +1014,13 @@ namespace HyperDream
             var ray = camera_.ViewportPointToRay(new Vector2(vx, vy), pose);
             // Same distance as the camera feed is drawn at, so a box sits exactly on the pixels it was found in.
             return ray.origin + ray.direction.normalized * display.Distance;
+        }
+
+        Vector3 FramePoint(float vx, float vy, Pose pose)
+        {
+            var ray = camera_.ViewportPointToRay(new Vector2(vx, vy), pose);
+            var forward = pose.rotation * Vector3.forward;
+            return ray.origin + ray.direction * (display.Distance / Vector3.Dot(ray.direction, forward));
         }
 
         // New detection results: set each person's target position in the room.
@@ -965,6 +1129,10 @@ namespace HyperDream
 
         void HideAll()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            diagnosticMode = 0;
+            diagnostics?.Update(0, false);
+#endif
             if (display != null && display.Frozen) display.Freeze(false);
             foreach (var t in targets.Values)
             {
@@ -976,12 +1144,26 @@ namespace HyperDream
             living?.Hide();
             TerminatorHud.Analysing = false;
             highlight?.Hide();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            stereoCorners.Hide();
+#endif
             TerminatorHud.TargetsVisible = false;
             TerminatorHud.ObjectScanned = false;
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        void OnDisable()
+        {
+            diagnosticMode = 0;
+            diagnostics?.Update(0, false);
+        }
+#endif
+
         void OnDestroy()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            diagnostics?.Clear();
+#endif
             worker?.Dispose();
             poseWorker?.Dispose();
             fastWorker?.Dispose();

@@ -1,6 +1,15 @@
 # Tasks
 
-Nothing here is started. Section 0 waits for the review.
+**Archive disposition:** Outstanding work was transferred to `../../terminator-follow-up/tasks.md` and, for household-object edge fidelity, `../../improve-object-outline-fidelity/tasks.md`. The unchecked boxes below remain unverified; transfer is not completion.
+
+## Review disposition
+
+- **Object outlines (1.1–1.6, 7.2):** `improve-object-outline-fidelity` owns development and acceptance evidence for household objects. Link results here instead of implementing or testing the same fix twice. Non-object checks remain separate.
+- **Timing (2.1–2.5):** reuse headset frame-time evidence from matched trials. Detector-specific work is deferred and is not a prerequisite for the object-outline change.
+- **Presentation (3–5, 7.3–7.6):** retain search-HUD and page-overlap checks. Defer face presentation, its verification and the model decision (0.2); no download is authorized.
+- **Wrap-up (6.1–6.2, 7.1):** share footage where it covers the same behavior. Keep the legacy color review, full 60-second comparison, build and changelog checks; a shorter outline trial alone does not close them.
+
+The original tasks below preserve the acceptance criteria. Existing implementation, shared evidence and deferred work are not recorded as verified completion.
 
 ## 0. Review
 
