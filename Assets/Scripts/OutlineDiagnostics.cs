@@ -22,12 +22,17 @@ namespace HyperDream
         int mode, captureId, boundaryCount;
         float maskPad;
         Rect crop;
+        Pose capturePose;
         string captureLabel, targetName;
 
         public bool WantsCapture { get; private set; }
         public bool WantsCrop { get; private set; }
         public bool Pending { get; private set; }
+        public bool AwaitingDisplay { get; private set; }
+        public bool HoldScan => Pending || AwaitingDisplay;
+        public bool Showing => frame != null && !Pending && !AwaitingDisplay;
         public bool IsTarget(int id) => Pending && captureId == id;
+        public bool IsAwaitingDisplay(int id) => AwaitingDisplay && captureId == id;
 
         public OutlineDiagnostics(Transform parent, PassthroughCameraAccess camera)
         {
@@ -51,22 +56,16 @@ namespace HyperDream
             Show();
         }
 
-        public async Awaitable<Texture> Begin(Texture source, Pose pose, Rect sourceCrop, int id, string name, ObjectHighlight highlight)
+        public async Awaitable<Texture> Begin(Texture source, Pose pose, Rect sourceCrop, int id, string name)
         {
             WantsCapture = false;
             Pending = true;
             captureId = id;
             targetName = name;
             crop = sourceCrop;
+            capturePose = pose;
             displayedSegments.Clear();
-            var world = new List<Vector3>();
-            highlight?.CopyRenderedSegments(world);
-            for (var i = 0; i + 1 < world.Count; i += 2)
-            {
-                if (!TryViewport(world[i], pose, out var a) || !TryViewport(world[i + 1], pose, out var b)) continue;
-                displayedSegments.Add(new Vector4(a.x, a.y, b.x, b.y));
-            }
-            captureLabel = $"{targetName}  LEFT  {camera.Timestamp.ToUniversalTime():HH:mm:ss.fff} UTC\n" +
+            captureLabel = $"LEFT CAMERA FRAME - NOT LIVE VIEW\n{targetName}  {camera.Timestamp.ToUniversalTime():HH:mm:ss.fff} UTC\n" +
                 $"CROP {crop.x:F2},{crop.y:F2} {crop.width:F2}x{crop.height:F2}";
             if (!SystemInfo.supportsAsyncGPUReadback)
             {
@@ -114,13 +113,32 @@ namespace HyperDream
             overlays[0] = trace == null ? null : OutlineDiagnosticCoordinates.ToFullView(trace, box, crop);
             overlays[1] = snapped == null ? null : OutlineDiagnosticCoordinates.ToFullView(snapped, box, crop);
             Pending = false;
-            Debug.Log($"[HyperDream] outline diagnostic captured {targetName} #{id}, eye left, crop {crop}, {displayedSegments.Count} displayed segments");
+            AwaitingDisplay = true;
+        }
+
+        public void CaptureDisplay(ObjectHighlight highlight)
+        {
+            if (!AwaitingDisplay) return;
+            var world = new List<Vector3>();
+            highlight?.CopyRenderedSegments(world);
+            for (var i = 0; i + 1 < world.Count; i += 2)
+            {
+                if (!TryViewport(world[i], capturePose, out var a) || !TryViewport(world[i + 1], capturePose, out var b)) continue;
+                displayedSegments.Add(new Vector4(a.x, a.y, b.x, b.y));
+            }
+            if (displayedSegments.Count == 0)
+            {
+                Abort("captured object has no visible displayed outline");
+                return;
+            }
+            AwaitingDisplay = false;
+            Debug.Log($"[HyperDream] outline diagnostic captured {targetName} #{captureId}, eye left, crop {crop}, {displayedSegments.Count} displayed segments");
             Show();
         }
 
         void Show()
         {
-            if (mode == 0 || frame == null || Pending) return;
+            if (mode == 0 || frame == null || Pending || AwaitingDisplay) return;
             if (panel == null)
             {
                 root = new GameObject("OutlineDiagnosticRoot");
@@ -146,7 +164,7 @@ namespace HyperDream
             imageMaterial.mainTexture = frame;
             var ll = new Vector3(-0.45f, -0.3375f, 0.9f);
             var ur = new Vector3(0.45f, 0.3375f, 0.9f);
-            var names = new[] { "MASK", "TRACE", "SNAP", "DISPLAY AT CAPTURE (PRIOR DETECTION)" };
+            var names = new[] { "MASK", "TRACE", "SNAP", "DISPLAY AFTER INFERENCE (FILTERED)" };
             maskPanel.SetActive(mode == 1);
             if (mode == 1)
             {
@@ -181,6 +199,7 @@ namespace HyperDream
         public void Clear()
         {
             Pending = false;
+            AwaitingDisplay = false;
             WantsCapture = false;
             for (var i = 0; i < overlays.Length; i++) overlays[i] = null;
             displayedSegments.Clear();

@@ -103,7 +103,7 @@ namespace HyperDream
             cuboid.Add(new Vector4(kx, 1f, 1f, 1f)); cuboid.Add(new Vector4(1f, 1f, 1f, ky));
         }
 
-        public void Set(Vector3 lowerLeft, Vector3 upperRight, int id, int classId, ContourFilter outline, bool[] hidden, float scanTime, float alpha)
+        public void Set(Vector3 lowerLeft, Vector3 upperRight, int id, int classId, ContourFilter outline, bool[] hidden, float scanTime, float alpha, OutlineQuad? quad)
         {
             if (alpha <= 0f) { root.SetActive(false); return; }
             root.SetActive(true);
@@ -121,7 +121,11 @@ namespace HyperDream
             float x0 = lowerLeft.x, y0 = lowerLeft.y, x1 = upperRight.x, y1 = upperRight.y;
             // The outline is the silhouette from the segmentation mask; the shader maps the quad onto the mask.
             // As in the film: one thin white line along the object's own silhouette (the car roof, the motorbike's handlebars), flashed once.
-            contour.Set(lowerLeft, upperRight, outline != null && outline.Has ? outline.Shown : null, hidden, ObjectScan.OutlineProgress(scanTime), alpha * ObjectScan.OutlineAlpha(scanTime));
+            var points = outline != null && outline.Has ? outline.Shown : null;
+            var progress = ObjectScan.OutlineProgress(scanTime);
+            var outlineAlpha = alpha * ObjectScan.OutlineAlpha(scanTime);
+            if (quad.HasValue) contour.SetQuad(quad.Value, points, hidden, progress, outlineAlpha);
+            else contour.Set(lowerLeft, upperRight, points, hidden, progress, outlineAlpha);
 
             // Scan level counter above the top-left corner.
             var lvl = ObjectScan.ShowCounter(scanTime) ? "SCAN LEVEL  " + ObjectScan.ScanLevel(id, scanTime) : "";

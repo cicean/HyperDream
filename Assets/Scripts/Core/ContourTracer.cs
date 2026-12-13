@@ -16,7 +16,7 @@ namespace HyperDream
         /// <param name="mask">size x size values 0..1; row 0 is the TOP of the model input (y down), as the model gives them.</param>
         /// <param name="pad">Letterbox bar: the camera image occupies mask y from pad to 1 - pad.</param>
         /// <param name="box">The target's box in image viewport coordinates (x, y up, width, height).</param>
-        public static float[] Trace(float[] mask, int size, float boxX, float boxY, float boxW, float boxH, float pad, int blurPasses = 2, int smoothing = 3, float level = 0.5f)
+        public static float[] Trace(float[] mask, int size, float boxX, float boxY, float boxW, float boxH, float pad, int blurPasses = 2, int smoothing = 3, float level = 0.5f, bool preserveObjectCorners = false)
         {
             if (mask == null || mask.Length < size * size || boxW <= 0f || boxH <= 0f) return null;
             var scale = 1f - 2f * pad;
@@ -53,7 +53,7 @@ namespace HyperDream
             }
             if (best == null) return null;
 
-            var poly = FitPolygon(best, PolygonTolerance, MaxPolygonCorners) ?? FitQuad(best);
+            var poly = FitPolygon(best, preserveObjectCorners ? 0.8f : PolygonTolerance, MaxPolygonCorners) ?? FitQuad(best);
             if (poly != null) best = SubdividePolygon(poly, Count);    // a fridge, a door, a screen: straight edges and sharp corners, like a wireframe
             else
             {
@@ -81,7 +81,7 @@ namespace HyperDream
         /// to the strongest luminance edge of the camera image within radius pixels; the moves are smoothed along the line so one noisy
         /// pixel cannot make a spike. lum is size x size, row 0 at the top; pts are box-relative (y up) as Trace returns them.
         /// </summary>
-        public static float[] Snap(float[] pts, float boxX, float boxY, float boxW, float boxH, float[] lum, int size, float pad, float radius = 7f, float minEdge = 0.035f)
+        public static float[] Snap(float[] pts, float boxX, float boxY, float boxW, float boxH, float[] lum, int size, float pad, float radius = 7f, float minEdge = 0.035f, bool rejectNarrowEdges = false)
         {
             if (pts == null || lum == null || lum.Length < size * size) return pts;
             var n = pts.Length / 2;
@@ -102,9 +102,24 @@ namespace HyperDream
                 for (var o = -radius; o <= radius; o += 0.5f)
                 {
                     var x = px[i] + nx * o; var y = py[i] + ny * o;
-                    var g = Math.Abs(Lum(lum, size, x + nx, y + ny) - Lum(lum, size, x - nx, y - ny)) * 0.5f;   // derivative along the normal
+                    var gradient = Lum(lum, size, x + nx, y + ny) - Lum(lum, size, x - nx, y - ny);
+                    var g = Math.Abs(gradient) * 0.5f;
                     var score = g * (1f - 0.45f * Math.Abs(o) / radius);                                        // the nearer edge wins ties
-                    if (score > bestScore) { bestScore = score; best = o; }
+                    if (score <= bestScore) continue;
+                    if (rejectNarrowEdges)
+                    {
+                        // A narrow seam has a strong local gradient but not a consistent step across wider samples.
+                        var supported = true;
+                        for (var distance = 3f; distance <= 7f; distance += 2f)
+                        {
+                            var wide = Lum(lum, size, x + nx * distance, y + ny * distance) -
+                                Lum(lum, size, x - nx * distance, y - ny * distance);
+                            if (wide * gradient <= 0f || Math.Abs(wide) < Math.Abs(gradient) * 0.25f)
+                            { supported = false; break; }
+                        }
+                        if (!supported) continue;
+                    }
+                    bestScore = score; best = o;
                 }
                 move[i] = best;
             }

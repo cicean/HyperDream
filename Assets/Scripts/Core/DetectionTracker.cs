@@ -46,6 +46,25 @@ namespace HyperDream
             return union <= 0f ? 0f : inter / union;
         }
 
+        public static int FindRefinement(
+            (float x, float y, float w, float h) target, int targetClass,
+            (float x, float y, float w, float h) crop,
+            IList<(float x, float y, float w, float h, float score)> candidates,
+            IList<int> classes, bool classAgnostic, out float bestScore)
+        {
+            var best = -1;
+            bestScore = 0.3f;
+            for (var i = 0; i < candidates.Count; i++)
+            {
+                if (!classAgnostic && classes[i] != targetClass) continue;
+                var c = candidates[i];
+                var overlap = Overlap(target.x, target.y, target.w, target.h,
+                    crop.x + c.x * crop.w, crop.y + c.y * crop.h, c.w * crop.w, c.h * crop.h);
+                if (overlap > bestScore) { best = i; bestScore = overlap; }
+            }
+            return best;
+        }
+
         /// <summary>Replaces the tracks with the new detections (x, y, w, h, score), reusing ids where boxes overlap.</summary>
         public IReadOnlyList<TrackedBox> Update(IList<(float x, float y, float w, float h, float score)> detections)
         {

@@ -9,6 +9,24 @@ namespace HyperDream.Tests
     {
         const int Size = 104;
 
+        [TestCase(0f, 1f)]
+        [TestCase(1f, 0f)]
+        [TestCase(-0.1f, 1.1f)]
+        public void ObjectOutlineQuadFollowsRotatedCameraPlane(float x, float y)
+        {
+            var rotation = UnityEngine.Quaternion.Euler(3f, -4f, 8f);
+            var origin = new UnityEngine.Vector3(-0.04f, 0.02f, 0.03f);
+            UnityEngine.Vector3 FramePoint(float u, float v) =>
+                origin + rotation * new UnityEngine.Vector3(-0.2f + u * 0.3f, -0.3f + v * 0.7f, 1f);
+            var quad = new OutlineQuad(FramePoint(0f, 0f), FramePoint(1f, 0f), FramePoint(0f, 1f), FramePoint(1f, 1f));
+            Assert.That((quad.Point(x, y) - FramePoint(x, y)).magnitude, Is.LessThan(1e-5f));
+
+            var ll = quad.LowerLeft;
+            var ur = quad.UpperRight;
+            var oldPoint = new UnityEngine.Vector3(ll.x + (ur.x - ll.x) * x, ll.y + (ur.y - ll.y) * y, (ll.z + ur.z) * 0.5f);
+            Assert.That((oldPoint - FramePoint(x, y)).magnitude, Is.GreaterThan(0.01f));
+        }
+
         // A disc (or ring) mask, row 0 = top, a soft edge about 2 texels wide, plus optional noise.
         static float[] Disc(float cx, float cy, float r, float hole = 0f, float noise = 0f, int seed = 1)
         {
@@ -127,7 +145,7 @@ namespace HyperDream.Tests
 
             var boxX = minX / Size; var boxY = minY / Size;
             var boxW = (maxX - minX) / Size; var boxH = (maxY - minY) / Size;
-            var points = ContourTracer.Trace(mask, Size, boxX, boxY, boxW, boxH, 0f);
+            var points = ContourTracer.Trace(mask, Size, boxX, boxY, boxW, boxH, 0f, blurPasses: 1, preserveObjectCorners: true);
             Assert.IsNotNull(points, name + ": no contour");
             var rawLine = new (float x, float y)[points.Length / 2];
             for (var i = 0; i < rawLine.Length; i++)
@@ -146,7 +164,7 @@ namespace HyperDream.Tests
                         if (Math.Abs(x - (maxX - 1.75f)) < 0.5f && y > minY + 2f && y < maxY - 2f) value = 0.95f;
                         luminance[row * imageSize + col] = value;
                     }
-                points = ContourTracer.Snap(points, boxX, boxY, boxW, boxH, luminance, imageSize, 0f);
+                points = ContourTracer.Snap(points, boxX, boxY, boxW, boxH, luminance, imageSize, 0f, rejectNarrowEdges: true);
             }
 
             var line = new (float x, float y)[points.Length / 2];
@@ -246,10 +264,19 @@ namespace HyperDream.Tests
         }
 
         [Test]
-        public void Trace_Disc_IsACleanCircle_StartsAtTheTop_RunsClockwise()
+        public void Trace_PartiallyOccludedObject_PreservesVisibleOutline()
+        {
+            CheckFixture("occluded", new[] { (20f, 20f), (80f, 20f), (80f, 50f), (65f, 50f),
+                (65f, 70f), (80f, 70f), (80f, 84f), (20f, 84f) }, new[] { 2, 3, 4, 5 }, false);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Trace_Disc_IsACleanCircle_StartsAtTheTop_RunsClockwise(bool objectOutline)
         {
             var b = BoxAround(52f, 52f, 20f);
-            var p = ContourTracer.Trace(Disc(52f, 52f, 20f), Size, b.x, b.y, b.w, b.h, 0f);
+            var p = ContourTracer.Trace(Disc(52f, 52f, 20f), Size, b.x, b.y, b.w, b.h, 0f,
+                blurPasses: objectOutline ? 1 : 2, preserveObjectCorners: objectOutline);
             Assert.IsNotNull(p);
             Assert.AreEqual(ContourTracer.Count * 2, p.Length);
             var radius = 20f / (2 * 20f + 8f);                         // in box units
@@ -265,14 +292,16 @@ namespace HyperDream.Tests
             Assert.Less(p[3], p[1] + 1e-4f);
         }
 
-        [Test]
-        public void Trace_NoisyDisc_StaysSmooth_NoLoopsNoSharpTurns()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Trace_NoisyDisc_StaysSmooth_NoLoopsNoSharpTurns(bool objectOutline)
         {
             var b = BoxAround(52f, 52f, 22f);
             var radius = 22f / (2 * 22f + 8f);
             for (var seed = 1; seed <= 6; seed++)
             {
-                var p = ContourTracer.Trace(Disc(52f, 52f, 22f, 0f, 0.22f, seed), Size, b.x, b.y, b.w, b.h, 0f);
+                var p = ContourTracer.Trace(Disc(52f, 52f, 22f, 0f, 0.22f, seed), Size, b.x, b.y, b.w, b.h, 0f,
+                    blurPasses: objectOutline ? 1 : 2, preserveObjectCorners: objectOutline);
                 Assert.IsNotNull(p, "seed " + seed);
                 var worst = 0f;
                 for (var i = 0; i < ContourTracer.Count; i++)
@@ -352,8 +381,9 @@ namespace HyperDream.Tests
             Assert.GreaterOrEqual(corners, 4);
         }
 
-        [Test]
-        public void Snap_MovesALineThatIsAFewPixelsOffOntoTheRealEdge()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Snap_MovesALineThatIsAFewPixelsOffOntoTheRealEdge(bool rejectNarrowEdges)
         {
             // an image with a bright square from 150 to 250 (416 px, no letterbox); the traced outline sits 4 px outside it
             const int s = 416;
@@ -366,7 +396,7 @@ namespace HyperDream.Tests
                 // a circle-ish loop of radius 54 around (200,200) in box-relative coordinates of a box 108 px wide at (146,146)
                 pts[i * 2] = 0.5f + 0.5f * (float)Math.Cos(a); pts[i * 2 + 1] = 0.5f + 0.5f * (float)Math.Sin(a);
             }
-            var snapped = ContourTracer.Snap(pts, 146f / s, 1f - 254f / s, 108f / s, 108f / s, lum, s, 0f);
+            var snapped = ContourTracer.Snap(pts, 146f / s, 1f - 254f / s, 108f / s, 108f / s, lum, s, 0f, rejectNarrowEdges: rejectNarrowEdges);
             // every snapped point is within 1.5 px of the square's outline: |x-200| or |y-200| = 50 (or on its edge), not 54
             for (var i = 0; i < ContourTracer.Count; i++)
             {

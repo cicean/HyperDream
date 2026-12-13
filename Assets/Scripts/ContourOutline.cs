@@ -55,13 +55,18 @@ namespace HyperDream
         /// </summary>
         public void Set(Vector3 ll, Vector3 ur, float[] pts, bool[] hidden, float progress, float alpha)
         {
+            var z = (ll.z + ur.z) * 0.5f;
+            SetQuad(new OutlineQuad(new Vector3(ll.x, ll.y, z), new Vector3(ur.x, ll.y, z),
+                new Vector3(ll.x, ur.y, z), new Vector3(ur.x, ur.y, z)), pts, hidden, progress, alpha);
+        }
+
+        public void SetQuad(OutlineQuad quad, float[] pts, bool[] hidden, float progress, float alpha)
+        {
             if (pts == null || pts.Length < 6 || alpha <= 0f || progress <= 0f) { go.SetActive(false); return; }
             go.SetActive(true);
             var c = material.color; c.a = alpha; material.color = c;
 
             var n = pts.Length / 2;
-            var z = (ll.z + ur.z) * 0.5f - 0.002f;
-            float w = ur.x - ll.x, h = ur.y - ll.y;
             vertices.Clear(); indices.Clear(); colours.Clear();
             var drawn = Mathf.Min(n, Mathf.CeilToInt(progress * n));
             var penFrom = progress < 1f ? Mathf.Max(0, drawn - 6) : n;       // the front of the pen is a little bolder
@@ -69,17 +74,17 @@ namespace HyperDream
             {
                 var j = (i + 1) % n;
                 if (hidden != null && hidden[i] && hidden[j] && ((i / 3) & 1) == 1) continue;       // dashed behind a nearer target
-                Vector2 a = new Vector2(ll.x + pts[i * 2] * w, ll.y + pts[i * 2 + 1] * h);
-                Vector2 b = new Vector2(ll.x + pts[j * 2] * w, ll.y + pts[j * 2 + 1] * h);
-                var d = b - a;
+                var a = quad.Point(pts[i * 2], pts[i * 2 + 1]);
+                var b = quad.Point(pts[j * 2], pts[j * 2 + 1]);
+                Vector2 d = new Vector2(b.x - a.x, b.y - a.y);
                 if (d.sqrMagnitude < 1e-12f) continue;
                 d.Normalize();
                 var nrm = new Vector2(-d.y, d.x) * (HalfWidth * (i >= penFrom ? 1.7f : 1f));
                 var k = vertices.Count;
-                vertices.Add(new Vector3(a.x + nrm.x, a.y + nrm.y, z));
-                vertices.Add(new Vector3(a.x - nrm.x, a.y - nrm.y, z));
-                vertices.Add(new Vector3(b.x + nrm.x, b.y + nrm.y, z));
-                vertices.Add(new Vector3(b.x - nrm.x, b.y - nrm.y, z));
+                vertices.Add(new Vector3(a.x + nrm.x, a.y + nrm.y, a.z - 0.002f));
+                vertices.Add(new Vector3(a.x - nrm.x, a.y - nrm.y, a.z - 0.002f));
+                vertices.Add(new Vector3(b.x + nrm.x, b.y + nrm.y, b.z - 0.002f));
+                vertices.Add(new Vector3(b.x - nrm.x, b.y - nrm.y, b.z - 0.002f));
                 for (var q = 0; q < 4; q++) colours.Add(new Color32(255, 255, 255, 255));
                 indices.Add(k); indices.Add(k + 2); indices.Add(k + 1);
                 indices.Add(k + 1); indices.Add(k + 2); indices.Add(k + 3);
