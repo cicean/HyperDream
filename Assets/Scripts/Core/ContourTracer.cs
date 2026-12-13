@@ -80,10 +80,38 @@ namespace HyperDream
         /// Edge snapping: the mask is only 104 x 104, so its outline is a few pixels off the real edge. Each point is moved along its normal
         /// to the strongest luminance edge of the camera image within radius pixels; the moves are smoothed along the line so one noisy
         /// pixel cannot make a spike. lum is size x size, row 0 at the top; pts are box-relative (y up) as Trace returns them.
+        /// When lum holds three planes (R, G, B), the edge strength is the colour difference across the line, so two surfaces of
+        /// similar brightness but different colour still give an edge. Points start on the mask boundary, so the distance penalty keeps
+        /// the fit near the recognised object and a weak colour edge leaves the mask line in place.
         /// </summary>
         public static float[] Snap(float[] pts, float boxX, float boxY, float boxW, float boxH, float[] lum, int size, float pad, float radius = 7f, float minEdge = 0.035f, bool rejectNarrowEdges = false)
         {
             if (pts == null || lum == null || lum.Length < size * size) return pts;
+            var planes = lum.Length >= 3 * size * size ? 3 : 1;
+            // Signed step across the line: projected on the reference step when given, otherwise the colour distance with a luminance sign.
+            float Step(float ax, float ay, float bx, float by, float[] reference = null)
+            {
+                if (planes == 1) return Lum(lum, size, ax, ay) - Lum(lum, size, bx, by);
+                float dot = 0f, sq = 0f, sum = 0f;
+                for (var c = 0; c < 3; c++)
+                {
+                    var d = Lum(lum, size, ax, ay, c) - Lum(lum, size, bx, by, c);
+                    sq += d * d; sum += d;
+                    if (reference != null) dot += d * reference[c];
+                }
+                if (reference != null) return dot;
+                var magnitude = (float)Math.Sqrt(sq / 3f);
+                return sum < 0f ? -magnitude : magnitude;
+            }
+            float[] Direction(float ax, float ay, float bx, float by)
+            {
+                if (planes == 1) return null;
+                var v = new float[3]; var sq = 0f;
+                for (var c = 0; c < 3; c++) { v[c] = Lum(lum, size, ax, ay, c) - Lum(lum, size, bx, by, c); sq += v[c] * v[c]; }
+                var inv = sq > 1e-12f ? 1f / (float)Math.Sqrt(sq) : 0f;
+                for (var c = 0; c < 3; c++) v[c] *= inv;
+                return v;
+            }
             var n = pts.Length / 2;
             var scale = 1f - 2f * pad;
             var px = new float[n]; var py = new float[n];
@@ -102,20 +130,32 @@ namespace HyperDream
                 for (var o = -radius; o <= radius; o += 0.5f)
                 {
                     var x = px[i] + nx * o; var y = py[i] + ny * o;
-                    var gradient = Lum(lum, size, x + nx, y + ny) - Lum(lum, size, x - nx, y - ny);
+                    var gradient = Step(x + nx, y + ny, x - nx, y - ny);
                     var g = Math.Abs(gradient) * 0.5f;
-                    var score = g * (1f - 0.45f * Math.Abs(o) / radius);                                        // the nearer edge wins ties
+                    var score = g * (1f - 0.45f * Math.Abs(o) / radius); // The nearer edge wins ties.
                     if (score <= bestScore) continue;
                     if (rejectNarrowEdges)
                     {
                         // A narrow seam has a strong local gradient but not a consistent step across wider samples.
                         var supported = true;
+                        var reference = Direction(x + nx, y + ny, x - nx, y - ny);
+                        var local = reference != null ? Step(x + nx, y + ny, x - nx, y - ny, reference) : gradient;
                         for (var distance = 3f; distance <= 7f; distance += 2f)
                         {
-                            var wide = Lum(lum, size, x + nx * distance, y + ny * distance) -
-                                Lum(lum, size, x - nx * distance, y - ny * distance);
-                            if (wide * gradient <= 0f || Math.Abs(wide) < Math.Abs(gradient) * 0.25f)
+                            var wide = Step(x + nx * distance, y + ny * distance, x - nx * distance, y - ny * distance, reference);
+                            if (wide * local <= 0f || Math.Abs(wide) < Math.Abs(local) * 0.6f)
                             { supported = false; break; }
+                        }
+                        // A seam can still borrow contrast from a nearby true edge at wider scales.
+                        // Reject a local step that reverses on either side before it reaches that edge.
+                        for (var side = -1; supported && side <= 1; side += 2)
+                        {
+                            for (var distance = 2f; distance <= 5f; distance++)
+                            {
+                                var change = Step(x + nx * side * distance, y + ny * side * distance, x + nx * side, y + ny * side, reference);
+                                if (change * side * Math.Sign(local) < -Math.Abs(local) * 0.5f)
+                                { supported = false; break; }
+                            }
                         }
                         if (!supported) continue;
                     }
@@ -143,12 +183,13 @@ namespace HyperDream
             return res;
         }
 
-        static float Lum(float[] l, int size, float x, float y)
+        static float Lum(float[] l, int size, float x, float y, int plane = 0)
         {
             x = Math.Max(0f, Math.Min(size - 1.001f, x)); y = Math.Max(0f, Math.Min(size - 1.001f, y));
             int x0 = (int)x, y0 = (int)y; float fx = x - x0, fy = y - y0;
-            var a = l[y0 * size + x0] * (1 - fx) + l[y0 * size + x0 + 1] * fx;
-            var b = l[(y0 + 1) * size + x0] * (1 - fx) + l[(y0 + 1) * size + x0 + 1] * fx;
+            var o = plane * size * size;
+            var a = l[o + y0 * size + x0] * (1 - fx) + l[o + y0 * size + x0 + 1] * fx;
+            var b = l[o + (y0 + 1) * size + x0] * (1 - fx) + l[o + (y0 + 1) * size + x0 + 1] * fx;
             return a * (1 - fy) + b * fy;
         }
 
@@ -473,7 +514,10 @@ namespace HyperDream
         public const float ResponseSeconds = 0.15f;
         const int MaxShift = 8;
 
+        readonly bool alignWholeLoop;
         float[] target, shown;
+
+        public ContourFilter(bool alignWholeLoop = false) => this.alignWholeLoop = alignWholeLoop;
 
         public bool Has => shown != null;
         public int Count => shown != null ? shown.Length / 2 : 0;
@@ -499,28 +543,35 @@ namespace HyperDream
                 shown = (float[])pts.Clone();
                 return;
             }
-            // The topmost point can jump between two bumps: find the rotation of the new line that matches the old one best.
+            // The topmost point can jump between corners, even while the silhouette stays still.
             var n = pts.Length / 2;
             var bestShift = 0;
             var bestSum = float.MaxValue;
-            for (var s = -MaxShift; s <= MaxShift; s++)
-            {
-                var sum = 0f;
-                for (var i = 0; i < n; i++)
-                {
-                    var k = ((i + s) % n + n) % n;
-                    float dx = pts[k * 2] - target[i * 2], dy = pts[k * 2 + 1] - target[i * 2 + 1];
-                    sum += (float)Math.Sqrt(dx * dx + dy * dy);
-                }
-                if (sum < bestSum) { bestSum = sum; bestShift = s; }
-            }
-            var mean = bestSum / n;
-            if (mean < DeadZone) return;                              // noise: keep the line
+            for (var s = -MaxShift; s <= MaxShift; s++) CheckShift(s);
+            if (alignWholeLoop && bestSum >= DeadZone * n)
+                for (var s = MaxShift + 1; s < n - MaxShift; s++) CheckShift(s);
+
+            if (bestSum < DeadZone * n) return;                       // noise: keep the line
             for (var i = 0; i < n; i++)
             {
-                var k = ((i + bestShift) % n + n) % n;
+                var k = (i + bestShift + n) % n;
                 target[i * 2] += (pts[k * 2] - target[i * 2]) * Blend;
                 target[i * 2 + 1] += (pts[k * 2 + 1] - target[i * 2 + 1]) * Blend;
+            }
+
+            void CheckShift(int shift)
+            {
+                var sum = 0f;
+                var k = (shift + n) % n;
+                for (var i = 0; i < n; i++)
+                {
+                    float dx = pts[k * 2] - target[i * 2], dy = pts[k * 2 + 1] - target[i * 2 + 1];
+                    sum += (float)Math.Sqrt(dx * dx + dy * dy);
+                    if (sum >= bestSum) return;
+                    if (++k == n) k = 0;
+                }
+                bestSum = sum;
+                bestShift = shift;
             }
         }
 

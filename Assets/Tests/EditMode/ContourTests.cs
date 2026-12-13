@@ -129,7 +129,7 @@ namespace HyperDream.Tests
             return (float)matched / samples;
         }
 
-        static void CheckFixture(string name, (float x, float y)[] boundary, int[] distinctivePoints, bool competingSeam)
+        static void CheckFixture(string name, (float x, float y)[] boundary, int[] distinctivePoints, bool competingSeam, bool cropped = false)
         {
             var mask = new float[Size * Size];
             var minX = float.MaxValue; var minY = float.MaxValue;
@@ -139,13 +139,21 @@ namespace HyperDream.Tests
                 minX = Math.Min(minX, p.x); minY = Math.Min(minY, p.y);
                 maxX = Math.Max(maxX, p.x); maxY = Math.Max(maxY, p.y);
             }
+            // Sample the same annotated scene at model resolution in both views.
+            var cropSize = cropped ? 0.75f : 1f;
+            var cropOrigin = (1f - cropSize) * Size * 0.5f;
             for (var row = 0; row < Size; row++)
                 for (var col = 0; col < Size; col++)
-                    mask[row * Size + col] = InsidePolygon(boundary, col + 0.5f, Size - row - 0.5f) ? 1f : 0f;
+                    mask[row * Size + col] = InsidePolygon(boundary, cropOrigin + (col + 0.5f) * cropSize,
+                        cropOrigin + (Size - row - 0.5f) * cropSize) ? 1f : 0f;
 
-            var boxX = minX / Size; var boxY = minY / Size;
-            var boxW = (maxX - minX) / Size; var boxH = (maxY - minY) / Size;
-            var points = ContourTracer.Trace(mask, Size, boxX, boxY, boxW, boxH, 0f, blurPasses: 1, preserveObjectCorners: true);
+            var inputSize = Size * cropSize;
+            var boxX = (minX - cropOrigin) / inputSize; var boxY = (minY - cropOrigin) / inputSize;
+            var boxW = (maxX - minX) / inputSize; var boxH = (maxY - minY) / inputSize;
+            var smoothing = cropped ? 1 : 3;
+            var level = cropped ? 0.58f : 0.5f;
+            var points = ContourTracer.Trace(mask, Size, boxX, boxY, boxW, boxH, 0f, blurPasses: 1,
+                smoothing: smoothing, level: level, preserveObjectCorners: true);
             Assert.IsNotNull(points, name + ": no contour");
             var rawLine = new (float x, float y)[points.Length / 2];
             for (var i = 0; i < rawLine.Length; i++)
@@ -158,13 +166,34 @@ namespace HyperDream.Tests
                 for (var row = 0; row < imageSize; row++)
                     for (var col = 0; col < imageSize; col++)
                     {
-                        var x = (col + 0.5f) * Size / imageSize;
-                        var y = Size - (row + 0.5f) * Size / imageSize;
+                        var x = cropOrigin + (col + 0.5f) * inputSize / imageSize;
+                        var y = cropOrigin + (imageSize - row - 0.5f) * inputSize / imageSize;
                         var value = InsidePolygon(boundary, x, y) ? 0.2f : 0.25f;
                         if (Math.Abs(x - (maxX - 1.75f)) < 0.5f && y > minY + 2f && y < maxY - 2f) value = 0.95f;
                         luminance[row * imageSize + col] = value;
                     }
-                points = ContourTracer.Snap(points, boxX, boxY, boxW, boxH, luminance, imageSize, 0f, rejectNarrowEdges: true);
+                var radius = cropped ? 5f : 7f;
+                var legacyTrace = ContourTracer.Trace(mask, Size, boxX, boxY, boxW, boxH, 0f,
+                    blurPasses: cropped ? 1 : 2, smoothing: smoothing, level: level);
+                var legacySnap = ContourTracer.Snap(legacyTrace, boxX, boxY, boxW, boxH, luminance, imageSize, 0f, radius);
+                ReportLegacyStage("trace", legacyTrace);
+                ReportLegacyStage("snap", legacySnap);
+                points = ContourTracer.Snap(points, boxX, boxY, boxW, boxH, luminance, imageSize, 0f,
+                    radius, rejectNarrowEdges: true);
+
+                void ReportLegacyStage(string stage, float[] shape)
+                {
+                    Assert.IsNotNull(shape, name + ": no legacy " + stage);
+                    var loop = new (float x, float y)[shape.Length / 2];
+                    for (var i = 0; i < loop.Length; i++)
+                        loop[i] = (minX + shape[i * 2] * (maxX - minX), minY + shape[i * 2 + 1] * (maxY - minY));
+                    var radiusOfFit = 0.02f * (maxX - minX);
+                    var worstCorner = 0f;
+                    foreach (var index in distinctivePoints)
+                        worstCorner = Math.Max(worstCorner, DistanceToLoop(boundary[index].x, boundary[index].y, loop));
+                    TestContext.WriteLine($"{name}: old {stage} fit {FractionWithin(loop, boundary, radiusOfFit):P1} / " +
+                        $"{FractionWithin(boundary, loop, radiusOfFit):P1}, worst corner {worstCorner:F2} mask pixels");
+                }
             }
 
             var line = new (float x, float y)[points.Length / 2];
@@ -256,11 +285,12 @@ namespace HyperDream.Tests
                 (76f, 71f), (64f, 74f), (64f, 84f), (24f, 84f) }, new[] { 3, 4, 5, 6 }, false);
         }
 
-        [Test]
-        public void TraceAndSnap_CompetingSeam_FitsVisibleBoundary()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TraceAndSnap_CompetingSeam_FitsVisibleBoundary(bool cropped)
         {
-            CheckFixture("competing seam", new[] { (25f, 20f), (77f, 20f), (77f, 84f), (25f, 84f) },
-                new[] { 0, 1, 2, 3 }, true);
+            CheckFixture(cropped ? "competing seam (crop)" : "competing seam (full)",
+                new[] { (25f, 20f), (77f, 20f), (77f, 84f), (25f, 84f) }, new[] { 0, 1, 2, 3 }, true, cropped);
         }
 
         [Test]
@@ -406,6 +436,34 @@ namespace HyperDream.Tests
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void Snap_ColourPlanes_FindAnEdgeOfEqualBrightness(bool rejectNarrowEdges)
+        {
+            // a red square on a green background of the same brightness: grey has no edge here, colour does
+            const int s = 416;
+            var rgb = new float[3 * s * s];
+            for (var y = 0; y < s; y++) for (var x = 0; x < s; x++)
+            {
+                var inSquare = x >= 150 && x < 250 && y >= 150 && y < 250;
+                rgb[y * s + x] = inSquare ? 0.6f : 0.2f;
+                rgb[s * s + y * s + x] = inSquare ? 0.2f : 0.6f;
+                rgb[2 * s * s + y * s + x] = 0.3f;
+            }
+            var pts = new float[ContourTracer.Count * 2];
+            for (var i = 0; i < ContourTracer.Count; i++)
+            {
+                var a = i * 2f * (float)Math.PI / ContourTracer.Count;
+                pts[i * 2] = 0.5f + 0.5f * (float)Math.Cos(a); pts[i * 2 + 1] = 0.5f + 0.5f * (float)Math.Sin(a);
+            }
+            var snapped = ContourTracer.Snap(pts, 146f / s, 1f - 254f / s, 108f / s, 108f / s, rgb, s, 0f, rejectNarrowEdges: rejectNarrowEdges);
+            for (var i = 0; i < ContourTracer.Count; i++)
+            {
+                var x = (146f / s + snapped[i * 2] * 108f / s) * s; var y = (1f - (1f - 254f / s + snapped[i * 2 + 1] * 108f / s)) * s;
+                Assert.IsTrue(x > 148f && x < 252f && y > 148f && y < 252f, "point " + i + " did not reach the colour edge: " + x + "," + y);
+            }
+        }
+
         [Test]
         public void Trace_Trapezoid_ABoxSeenAtAnAngle_GivesFourStraightSides()
         {
@@ -522,6 +580,43 @@ namespace HyperDream.Tests
             f.OnDetection(q);
             for (var frame = 0; frame < 30; frame++) f.Tick(1f / 66f);
             for (var i = 0; i < before.Length; i++) Assert.AreEqual(before[i], f.Shown[i], 0.002f);
+        }
+
+        [TestCase(1)]
+        [TestCase(3)]
+        public void ObjectFilter_StartJumpsToAnotherCorner_KeepsOuterCorners(int startCorner)
+        {
+            var corners = new[] { (x: 0.1f, y: 0.9f), (x: 0.9f, y: 0.9f),
+                (x: 0.9f, y: 0.1f), (x: 0.1f, y: 0.1f) };
+            const int perEdge = ContourTracer.Count / 4;
+            var filter = new ContourFilter(alignWholeLoop: true);
+            filter.OnDetection(SampleFromCorner(0));
+            filter.OnDetection(SampleFromCorner(startCorner));
+            filter.Tick(0.25f);
+
+            var shown = new (float x, float y)[ContourTracer.Count];
+            for (var i = 0; i < shown.Length; i++)
+                shown[i] = (filter.Shown[i * 2], filter.Shown[i * 2 + 1]);
+            foreach (var corner in corners)
+                Assert.That(DistanceToLoop(corner.x, corner.y, shown), Is.LessThan(0.016f));
+
+            float[] SampleFromCorner(int first)
+            {
+                var points = new float[ContourTracer.Count * 2];
+                for (var edge = 0; edge < corners.Length; edge++)
+                {
+                    var a = corners[(first + edge) % corners.Length];
+                    var b = corners[(first + edge + 1) % corners.Length];
+                    for (var j = 0; j < perEdge; j++)
+                    {
+                        var t = (float)j / perEdge;
+                        var k = (edge * perEdge + j) * 2;
+                        points[k] = a.x + (b.x - a.x) * t;
+                        points[k + 1] = a.y + (b.y - a.y) * t;
+                    }
+                }
+                return points;
+            }
         }
 
         [Test]

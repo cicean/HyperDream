@@ -63,7 +63,7 @@ namespace HyperDream.Tests
         [Test]
         public void Refinement_PrefersMatchingClassOverBetterOverlappingOtherClass()
         {
-            var candidates = Dets((0f, 0f, 1f, 1f), (0.1f, 0f, 0.6f, 1f));
+            var candidates = Dets((0f, 0f, 1f, 1f), (0.1f, 0f, 0.8f, 1f));
             var match = DetectionTracker.FindRefinement((0f, 0f, 1f, 1f), 72, (0f, 0f, 1f, 1f),
                 candidates, new[] { 69, 72 }, false, out _);
             Assert.AreEqual(1, match);
@@ -75,6 +75,23 @@ namespace HyperDream.Tests
             var match = DetectionTracker.FindRefinement((0f, 0f, 1f, 1f), 72, (0f, 0f, 1f, 1f),
                 Dets((0f, 0f, 0.2f, 1f)), new[] { 72 }, false, out _);
             Assert.AreEqual(-1, match);
+        }
+
+        [TestCase(0.25f, 0.5f, 0.25f, 0.25f)]
+        [TestCase(0.375f, 0.25f, 0.125f, 0.5f)]
+        public void Refinement_RejectsHalfOfTheTrackedObject(float x, float y, float w, float h)
+        {
+            var match = DetectionTracker.FindRefinement((0.25f, 0.25f, 0.25f, 0.5f), 72, (0f, 0f, 1f, 1f),
+                Dets((x, y, w, h)), new[] { 72 }, false, out _);
+            Assert.AreEqual(-1, match);
+        }
+
+        [Test]
+        public void Refinement_AllowsALargerCropMatchForACoarseBox()
+        {
+            var match = DetectionTracker.FindRefinement((0.25f, 0.5f, 0.25f, 0.25f), 72, (0f, 0f, 1f, 1f),
+                Dets((0.25f, 0.25f, 0.25f, 0.5f)), new[] { 72 }, false, out _);
+            Assert.AreEqual(0, match);
         }
 
         [Test]

@@ -22,6 +22,9 @@ namespace HyperDream
 
         public float Distance => distance;
         public PassthroughCameraAccess LeftCamera => leftCamera;
+        public PassthroughCameraAccess RightCamera => rightCamera;
+        public Transform LeftQuad => leftQuad != null ? leftQuad.transform : null;
+        public Transform RightQuad => rightQuad != null ? rightQuad.transform : null;
 
         bool built, feedHidden;
         Material leftMaterial, rightMaterial;

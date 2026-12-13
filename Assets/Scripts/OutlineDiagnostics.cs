@@ -31,6 +31,7 @@ namespace HyperDream
         public bool AwaitingDisplay { get; private set; }
         public bool HoldScan => Pending || AwaitingDisplay;
         public bool Showing => frame != null && !Pending && !AwaitingDisplay;
+        public ContourFilter FullFrameContour { get; } = new ContourFilter();
         public bool IsTarget(int id) => Pending && captureId == id;
         public bool IsAwaitingDisplay(int id) => AwaitingDisplay && captureId == id;
 
@@ -112,6 +113,8 @@ namespace HyperDream
             maskPad = pad;
             overlays[0] = trace == null ? null : OutlineDiagnosticCoordinates.ToFullView(trace, box, crop);
             overlays[1] = snapped == null ? null : OutlineDiagnosticCoordinates.ToFullView(snapped, box, crop);
+            // Only the full-frame contour is already relative to the tracked display box.
+            if (!WantsCrop) FullFrameContour.Replace(snapped);
             Pending = false;
             AwaitingDisplay = true;
         }
@@ -127,11 +130,9 @@ namespace HyperDream
                 displayedSegments.Add(new Vector4(a.x, a.y, b.x, b.y));
             }
             if (displayedSegments.Count == 0)
-            {
-                Abort("captured object has no visible displayed outline");
-                return;
-            }
+                Debug.LogWarning("[HyperDream] outline diagnostic: captured object has no visible displayed outline");
             AwaitingDisplay = false;
+            FullFrameContour.Clear();
             Debug.Log($"[HyperDream] outline diagnostic captured {targetName} #{captureId}, eye left, crop {crop}, {displayedSegments.Count} displayed segments");
             Show();
         }
@@ -164,7 +165,7 @@ namespace HyperDream
             imageMaterial.mainTexture = frame;
             var ll = new Vector3(-0.45f, -0.3375f, 0.9f);
             var ur = new Vector3(0.45f, 0.3375f, 0.9f);
-            var names = new[] { "MASK", "TRACE", "SNAP", "DISPLAY AFTER INFERENCE (FILTERED)" };
+            var names = new[] { "MASK", "TRACE", "SNAP", "DISPLAY (SAME INPUT SHAPE)" };
             maskPanel.SetActive(mode == 1);
             if (mode == 1)
             {
@@ -200,6 +201,7 @@ namespace HyperDream
         {
             Pending = false;
             AwaitingDisplay = false;
+            FullFrameContour.Clear();
             WantsCapture = false;
             for (var i = 0; i < overlays.Length; i++) overlays[i] = null;
             displayedSegments.Clear();

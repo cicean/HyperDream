@@ -27,6 +27,9 @@ namespace HyperDream
         [SerializeField] Material outlineMaterial;
         [SerializeField, Range(0f, 1f)] float objectScoreThreshold = 0.08f;   // low: unknown things land on the nearest COCO class, so more of the scene gets scanned
         [SerializeField] PassthroughCameraAccess camera_;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        readonly StereoCornerProbe stereoCorners = new StereoCornerProbe();
+#endif
         [SerializeField] CameraFrameDisplay display;
         [SerializeField] Transform boxParent;
         [Tooltip("Model runs this many times per second, not every frame.")]
@@ -103,7 +106,7 @@ namespace HyperDream
             public int Id, ClassId;
             public Texture2D Mask;       // silhouette of this object (80x80, y up), from the segmentation model
             public byte[] MaskData;
-            public readonly ContourFilter Contour = new ContourFilter();
+            public readonly ContourFilter Contour = new ContourFilter(alignWholeLoop: true);
             public float RefinedAt = -100f;    // when a run on a zoomed crop last gave this object its outline
             public float RefineAttemptAt = -100f;
         }
@@ -370,13 +373,19 @@ namespace HyperDream
 
                 using var tensor = new Tensor<float>(new TensorShape(1, 3, Size, Size));
                 TextureConverter.ToTensor(input, tensor, default);
-                // Brightness of this very frame, for snapping the outlines to the real edges.
+                // Colour of this very (unfiltered) frame, for snapping the outlines to the real edges.
                 using (var rgb = await tensor.ReadbackAndCloneAsync())
                 {
                     var data = rgb.DownloadToArray();
-                    if (frameLuminance == null) frameLuminance = new float[Size * Size];
-                    var plane = Size * Size;
-                    for (var k = 0; k < plane; k++) frameLuminance[k] = (data[k] + data[plane + k] + data[2 * plane + k]) * (1f / 3f);
+                    if (frameLuminance == null) frameLuminance = new float[3 * Size * Size];
+                    if (LiveTuning.Get("snapColor", 1f) >= 0.5f)
+                        System.Array.Copy(data, frameLuminance, 3 * Size * Size);
+                    else
+                    {
+                        var plane = Size * Size;
+                        for (var k = 0; k < plane; k++)
+                            frameLuminance[k] = frameLuminance[plane + k] = frameLuminance[2 * plane + k] = (data[k] + data[plane + k] + data[2 * plane + k]) * (1f / 3f);
+                    }
                 }
                 if (refining && refineObject.ClassId >= FastClass && fastWorker != null)
                 {
@@ -565,18 +574,15 @@ namespace HyperDream
                 o.View = new Rect(found[i].x, found[i].y, found[i].w, found[i].h);
                 o.ClassId = classIds[i];
                 UpdateMask(ref o.Mask, ref o.MaskData, maskData, i);
+                var updateContour = Time.unscaledTime - o.RefinedAt > (fast ? 10f : 6f) || !o.Contour.Has;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                if (diagnostics != null && diagnostics.IsTarget(oid) && maskData != null && (i + 1) * MaskSize * MaskSize <= maskData.Length)
+                if (diagnostics != null && diagnostics.IsTarget(oid))
                 {
-                    var mask = new float[MaskSize * MaskSize];
-                    System.Array.Copy(maskData, i * mask.Length, mask, 0, mask.Length);
-                    var view = o.View;
-                    var traced = ContourTracer.Trace(mask, MaskSize, view.x, view.y, view.width, view.height, Pad, blurPasses: 1, preserveObjectCorners: true);
-                    var snapped = ContourTracer.Snap(traced, view.x, view.y, view.width, view.height, frameLuminance, Size, Pad, rejectNarrowEdges: true);
-                    diagnostics.Complete(oid, mask, MaskSize, view, Pad, 0.5f, traced, snapped);
+                    TraceContour(o.Contour, maskData, i, o.View, true, diagnostics, oid, updateContour);
+                    updateContour = false;
                 }
 #endif
-                if (Time.unscaledTime - o.RefinedAt > (fast ? 10f : 6f) || !o.Contour.Has) TraceContour(o.Contour, maskData, i, o.View, true);
+                if (updateContour) TraceContour(o.Contour, maskData, i, o.View, true);
                 o.LastSeen = Time.unscaledTime + (fast ? 4f : 0f);               // the class-agnostic pass only runs every few seconds: keep what it found
             }
         }
@@ -650,7 +656,11 @@ namespace HyperDream
                 (o.View.x, o.View.y, o.View.width, o.View.height), o.ClassId,
                 (crop.x, crop.y, crop.width, crop.height), found, classIds, o.ClassId >= FastClass, out var bestOverlap);
             o.RefineAttemptAt = Time.unscaledTime;
-            if (best < 0 || masks == null) { Debug.Log("[HyperDream] refine: no match in the zoomed crop for " + ObjectScan.Name(o.ClassId)); return; }
+            if (best < 0 || masks == null)
+            {
+                Debug.Log($"[HyperDream] refine: no usable zoomed crop for {ObjectScan.Name(o.ClassId)} #{o.Id} box {o.View.width:F2}x{o.View.height:F2}");
+                return;
+            }
             var data = masks.DownloadToArray();
             if ((best + 1) * MaskSize * MaskSize > data.Length) return;
             var mask = new float[MaskSize * MaskSize];
@@ -660,11 +670,11 @@ namespace HyperDream
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             var traced = pts;
 #endif
-            pts = ContourTracer.Snap(pts, b.x, b.y, b.w, b.h, frameLuminance, Size, 0f, 5f, rejectNarrowEdges: true);
+            pts = ContourTracer.Snap(pts, b.x, b.y, b.w, b.h, frameLuminance, Size, 0f, LiveTuning.Get("snapRadiusRefine", 8f), rejectNarrowEdges: true);
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            diagnostics?.Complete(o.Id, mask, MaskSize, new Rect(b.x, b.y, b.w, b.h), 0f, 0.58f, traced, pts);
+            if (pts != null) diagnostics?.Complete(o.Id, mask, MaskSize, new Rect(b.x, b.y, b.w, b.h), 0f, 0.58f, traced, pts);
 #endif
-            if (pts == null) { Debug.Log("[HyperDream] refine: the zoomed mask gave no contour"); return; }
+            if (pts == null) { Debug.Log($"[HyperDream] refine: the zoomed mask gave no contour for {ObjectScan.Name(o.ClassId)} #{o.Id}"); return; }
             // crop-box-relative -> full view -> relative to the object's box
             var mapped = new float[pts.Length];
             for (var i = 0; i < pts.Length / 2; i++)
@@ -676,21 +686,31 @@ namespace HyperDream
             }
             o.Contour.Replace(ContourTracer.StartAtTopClockwise(mapped));
             o.RefinedAt = Time.unscaledTime;
-            Debug.Log($"[HyperDream] refine: {ObjectScan.Name(o.ClassId)} outline from a {crop.width:F2}x{crop.height:F2} crop (overlap {bestOverlap:F2})");
+            Debug.Log($"[HyperDream] refine: {ObjectScan.Name(o.ClassId)} #{o.Id} box {o.View.width:F2}x{o.View.height:F2} " +
+                $"to {b.w * crop.width:F2}x{b.h * crop.height:F2} in a {crop.width:F2}x{crop.height:F2} crop (overlap {bestOverlap:F2})");
         }
 
         // Traces the contour of detection `row` of the mask tensor and hands it to the target's steady contour.
         static int traceSuccesses, traceFailures;
-        static float[] frameLuminance;      // the model input as brightness, 416 x 416, row 0 at the top: what the outlines snap to
-        static void TraceContour(ContourFilter filter, float[] data, int row, Rect view, bool objectOutline = false)
+        static float[] frameLuminance;      // the model input as R, G, B planes, 416 x 416 each, row 0 at the top: what the outlines snap to
+        static void TraceContour(ContourFilter filter, float[] data, int row, Rect view, bool objectOutline = false
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            , OutlineDiagnostics capture = null, int captureId = 0, bool updateFilter = true
+#endif
+        )
         {
             if (data == null || (row + 1) * MaskSize * MaskSize > data.Length || view.width <= 0f || view.height <= 0f) return;
             var mask = new float[MaskSize * MaskSize];
             System.Array.Copy(data, row * MaskSize * MaskSize, mask, 0, mask.Length);
-            var pts = ContourTracer.Trace(mask, MaskSize, view.x, view.y, view.width, view.height, Pad,
+            var traced = ContourTracer.Trace(mask, MaskSize, view.x, view.y, view.width, view.height, Pad,
                 blurPasses: objectOutline ? 1 : 2, preserveObjectCorners: objectOutline);
-            pts = ContourTracer.Snap(pts, view.x, view.y, view.width, view.height, frameLuminance, Size, Pad, rejectNarrowEdges: objectOutline);
+            var pts = ContourTracer.Snap(traced, view.x, view.y, view.width, view.height, frameLuminance, Size, Pad, objectOutline ? LiveTuning.Get("snapRadius", 9f) : 7f, rejectNarrowEdges: objectOutline);
             if (pts == null) traceFailures++; else traceSuccesses++;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (capture != null && pts != null)
+                capture.Complete(captureId, mask, MaskSize, view, Pad, 0.5f, traced, pts);
+            if (!updateFilter) return;
+#endif
             filter.OnDetection(pts);
         }
 
@@ -874,6 +894,9 @@ namespace HyperDream
             if (!show)
             {
                 highlight?.Hide();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                stereoCorners.Hide();
+#endif
                 TerminatorHud.ObjectScanned = false;
                 return;
             }
@@ -886,6 +909,9 @@ namespace HyperDream
                 localQuad.UpperLeft.z <= 0.1f || localQuad.UpperRight.z <= 0.1f)
             {
                 highlight.Hide();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                stereoCorners.Hide();
+#endif
                 TerminatorHud.ObjectScanned = false;
                 return;
             }
@@ -893,9 +919,25 @@ namespace HyperDream
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             useQuad &= LiveTuning.Get("outlineQuadProjection", 1f) > 0.5f;
 #endif
-            highlight.Set(sll, sur, shown.Id, shown.ClassId, shown.Contour, HiddenPoints(shown.Contour, shown.View, shown.Id, -1),
+            var contour = shown.Contour;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (diagnostics != null && diagnostics.IsAwaitingDisplay(shown.Id) && diagnostics.FullFrameContour.Has)
+                contour = diagnostics.FullFrameContour;
+#endif
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            var eyeSpace = LiveTuning.Get("outlineStereoCorners", 0f) > 0.5f && display != null;
+            stereoCorners.Track(shown.Id);
+            highlight.SuppressOutline = eyeSpace;
+            if (eyeSpace) stereoCorners.Draw(display); else stereoCorners.Hide();
+#endif
+            highlight.Set(sll, sur, shown.Id, shown.ClassId, contour, HiddenPoints(contour, shown.View, shown.Id, -1),
                 scan.ScanTime, 1f, useQuad ? localQuad : (OutlineQuad?)null);
             TerminatorHud.ObjectScanned = true;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (LiveTuning.Get("outlineStereoCorners", 0f) > 0.5f && display != null && display.RightCamera != null &&
+                display.RightCamera.enabled && display.RightCamera.IsPlaying && contour.Has)
+                stereoCorners.TrySample(camera_, display.RightCamera, q, contour.Shown, shown.Id, ObjectScan.Name(shown.ClassId));
+#endif
         }
 
         bool HeadBox(ObjectTarget o, float d, out Vector3 ll, out Vector3 ur) => HeadRect(o.ShownLL, o.ShownUR, d, out ll, out ur);
@@ -1102,6 +1144,9 @@ namespace HyperDream
             living?.Hide();
             TerminatorHud.Analysing = false;
             highlight?.Hide();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            stereoCorners.Hide();
+#endif
             TerminatorHud.TargetsVisible = false;
             TerminatorHud.ObjectScanned = false;
         }

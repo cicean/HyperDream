@@ -12,6 +12,12 @@ namespace HyperDream
         readonly GameObject root;
 
         readonly ContourOutline contour;
+        /// <summary>Brackets and a scan line on the object's box, as in the reference clip, instead of a line along its edge:
+        /// both eyes see the same box, so a few centimetres of offset still reads as a lock on the object.</summary>
+        public static bool BracketTargets = false;
+        /// <summary>Set while a stereo-placed loop stands in for the fixed-plane outline (development trial).</summary>
+        public bool SuppressOutline;
+        readonly Transform[] brackets = new Transform[9];
         readonly ShadowText scanLevel, label, analysis, assess;
         string lastLabel, lastTable, lastLevel;
         int labelShown, tableShown;
@@ -24,6 +30,19 @@ namespace HyperDream
             root = new GameObject("ObjectHighlight");
             root.transform.SetParent(parent, false);
             contour = new ContourOutline(root.transform);
+            var barMaterial = new Material(Shader.Find("Sprites/Default")) { color = TerminatorHud.LineColor, renderQueue = 3010 };
+            for (var i = 0; i < brackets.Length; i++)
+            {
+                var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Object.Destroy(q.GetComponent<Collider>());
+                q.name = "Bracket";
+                q.transform.SetParent(root.transform, false);
+                var r = q.GetComponent<MeshRenderer>();
+                r.sharedMaterial = barMaterial;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                brackets[i] = q.transform;
+            }
             scanLevel = new ShadowText(root.transform, "ScanLevel", 0.0042f, TextAnchor.LowerLeft);
             label = new ShadowText(root.transform, "Visual", 0.0042f, TextAnchor.UpperLeft);
             analysis = new ShadowText(root.transform, "Analysis", 0.0036f, TextAnchor.UpperLeft);
@@ -123,9 +142,17 @@ namespace HyperDream
             // As in the film: one thin white line along the object's own silhouette (the car roof, the motorbike's handlebars), flashed once.
             var points = outline != null && outline.Has ? outline.Shown : null;
             var progress = ObjectScan.OutlineProgress(scanTime);
-            var outlineAlpha = alpha * ObjectScan.OutlineAlpha(scanTime);
-            if (quad.HasValue) contour.SetQuad(quad.Value, points, hidden, progress, outlineAlpha);
-            else contour.Set(lowerLeft, upperRight, points, hidden, progress, outlineAlpha);
+            var outlineAlpha = SuppressOutline ? 0f : alpha * ObjectScan.OutlineAlpha(scanTime);
+            if (BracketTargets)
+            {
+                contour.Set(lowerLeft, upperRight, null, null, 0f, 0f);
+                SetBrackets(x0, y0, x1, y1, z, scanTime);
+            }
+            else
+            {
+                if (quad.HasValue) contour.SetQuad(quad.Value, points, hidden, progress, outlineAlpha);
+                else contour.Set(lowerLeft, upperRight, points, hidden, progress, outlineAlpha);
+            }
 
             // Scan level counter above the top-left corner.
             var lvl = ObjectScan.ShowCounter(scanTime) ? "SCAN LEVEL  " + ObjectScan.ScanLevel(id, scanTime) : "";
@@ -145,6 +172,31 @@ namespace HyperDream
             assessShown = showAssess;
             assess.SetText(showAssess ? "ASSESS: SUITABLE" : "");
             assess.SetPosition(new Vector3(x1 + 0.015f, y1 - 0.145f, z));
+        }
+
+        // Corner brackets that close onto the box in about a quarter of a second, and a line that sweeps down it while it is scanned.
+        void SetBrackets(float x0, float y0, float x1, float y1, float z, float scanTime)
+        {
+            var grow = 1f + 0.5f * Mathf.Exp(-scanTime * 12f);
+            var cx = (x0 + x1) * 0.5f; var cy = (y0 + y1) * 0.5f;
+            x0 = cx + (x0 - cx) * grow; x1 = cx + (x1 - cx) * grow;
+            y0 = cy + (y0 - cy) * grow; y1 = cy + (y1 - cy) * grow;
+            float w = x1 - x0, h = y1 - y0;
+            const float t = 0.004f;
+            var c = Mathf.Clamp(Mathf.Min(w, h) * 0.22f, 0.02f, 0.12f);
+            Bar(0, x0 + c / 2, y1, z, c, t); Bar(1, x0, y1 - c / 2, z, t, c);
+            Bar(2, x1 - c / 2, y1, z, c, t); Bar(3, x1, y1 - c / 2, z, t, c);
+            Bar(4, x0 + c / 2, y0, z, c, t); Bar(5, x0, y0 + c / 2, z, t, c);
+            Bar(6, x1 - c / 2, y0, z, c, t); Bar(7, x1, y0 + c / 2, z, t, c);
+            var sweep = Mathf.Repeat(scanTime / 1.4f, 1f);
+            Bar(8, cx, y1 - h * sweep, z, w, t * 0.6f);
+        }
+
+        void Bar(int i, float x, float y, float z, float w, float h)
+        {
+            brackets[i].gameObject.SetActive(true);
+            brackets[i].localPosition = new Vector3(x, y, z);
+            brackets[i].localScale = new Vector3(w, h, 1f);
         }
 
         static void Type(ShadowText text, string full, float scanTime, float start, float seconds, ref int shown, ref string last)
