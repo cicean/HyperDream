@@ -16,15 +16,17 @@ Shader "HyperDream/MinecraftWorld"
         _Saturation ("Saturation boost before palette", Float) = 1.0
         _Gain ("Exposure gain (times auto exposure)", Float) = 1.0
         _Gamma ("Shadow lift (lower = brighter shadows)", Float) = 0.85
-        _EdgeDark ("Edge line brightness", Range(0, 1)) = 0.6
-        _EdgeWidth ("Edge line width (fraction of a face)", Range(0, 0.2)) = 0.05
+        _LiveMargin ("Live cubes only where nearer than the room by this (m)", Float) = 0.2
+        _LiveMarginPerM ("Extra margin per metre of distance (depth noise and block snapping grow with range)", Float) = 0.1
         _Reveal ("Entering effect 0..1", Range(0, 1)) = 1
     }
     SubShader
     {
         Tags { "Queue" = "Transparent+10" "RenderType" = "Transparent" "IgnoreProjector" = "True" }
         ZWrite Off
-        ZTest Always
+        // Depth test against the scanned-room blocks (HyperDream/MinecraftRoom writes depth); the fragment's depth is that
+        // of its cube pushed back by _LiveMargin, so live depth that agrees with the room stays hidden behind it.
+        ZTest LEqual
         Cull Front
         Blend One OneMinusSrcAlpha
 
@@ -36,6 +38,7 @@ Shader "HyperDream/MinecraftWorld"
             #pragma target 3.5
             #include "UnityCG.cginc"
             #include "Packages/com.meta.xr.sdk.core/Shaders/EnvironmentDepth/BiRP/EnvironmentOcclusionBiRP.cginc"
+            #include "HyperDreamMinecraftCommon.cginc"
 
             struct appdata
             {
@@ -50,13 +53,11 @@ Shader "HyperDream/MinecraftWorld"
                 UNITY_VERTEX_OUTPUT_STEREO
             };
 
-            float _Voxel, _FarDist, _LightSteps, _LightFloor, _Keep, _Saturation, _Gain, _Gamma, _EdgeDark, _EdgeWidth, _Reveal;
-            sampler2D _SceneTex;
-            float4x4 _CamRot;           // world direction -> camera direction (inverse of the capture rotation)
-            float3 _CamPos;             // camera position when the picture was taken
-            float4 _CamA;               // picture position = (a + b * x/z, c + d * y/z)
-            float _SceneOn, _DepthOn;
-            float _HyperDreamExposure;      // global, set by AutoExposure
+            float _Voxel, _FarDist, _LightSteps, _LightFloor, _Keep, _Reveal, _LiveMargin, _LiveMarginPerM;
+            float _DepthOn, _RoomOn;   // _RoomOn: the room layer is drawn (set by MinecraftWorld)
+            float4 _PersonMin[4], _PersonMax[4];   // world-space boxes around detected people
+            float _PersonCount, _PersonVoxel;
+            float4x4 _WorldToGrid, _GridToWorld;   // the room's block grid (identity without a room scan)
 
             // 15 palette colours scaled so the brightest channel is 1: the palette decides hue, light decides brightness.
             // 0 grass, 1 leaves, 2 dirt, 3 planks, 4 sand, 5 stone/grey, 6 clay, 7 water, 8 red, 9 yellow, 10 orange,
@@ -69,30 +70,6 @@ Shader "HyperDream/MinecraftWorld"
             };
 
             float Hash21(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
-            float Hash31(float3 p) { return frac(sin(dot(p, float3(127.1, 311.7, 74.7))) * 43758.5453); }
-            float Exposure() { return _HyperDreamExposure > 0.0 ? _HyperDreamExposure : 1.0; }
-
-            float3 Grade(float3 c)
-            {
-                c = saturate(pow(max(c * _Gain * pow(Exposure(), 0.6), 0.0001), _Gamma));
-                float g = dot(c, float3(0.299, 0.587, 0.114));
-                return saturate(lerp(float3(g, g, g), c, _Saturation));
-            }
-
-            // Where a world point lands in the camera picture (taken from the camera's own position). z = weight: 0
-            // outside the camera's view, fading in over the picture's border.
-            float3 CamPoint(float3 X)
-            {
-                if (_SceneOn < 0.5) return float3(0.0, 0.0, 0.0);
-                float3 dc = mul((float3x3)_CamRot, X - _CamPos);
-                if (dc.z < 0.05) return float3(0.5, 0.5, 0.0);
-                float2 vp = float2(_CamA.x + _CamA.y * dc.x / dc.z, _CamA.z + _CamA.w * dc.y / dc.z);
-                // Outside the picture the border colour is carried outward and fades into the average colour over a wide
-                // band, so there is no visible frame where the camera view ends.
-                float outside = max(max(-vp.x, vp.x - 1.0), max(-vp.y, vp.y - 1.0));
-                return float3(clamp(vp, 0.01, 0.99), 1.0 - saturate(outside * 1.2));
-            }
-
             // Depth with the edge errors removed: point-filtered texture (set by MinecraftWorld), five taps in a cross, the
             // nearest and the farthest dropped and the rest averaged, so flying pixels and one-texel flicker vanish.
             float DepthAt(float2 uv)
@@ -108,8 +85,6 @@ Shader "HyperDream/MinecraftWorld"
                 return (a + b + c + d + f - mn - mx) / 3.0;
             }
 
-            float3 Tap(float3 sp) { return Grade(tex2Dlod(_SceneTex, float4(sp.xy, 0, 0)).rgb); }
-
             v2f vert(appdata v)
             {
                 v2f o;
@@ -121,7 +96,7 @@ Shader "HyperDream/MinecraftWorld"
                 return o;
             }
 
-            fixed4 frag(v2f i) : SV_Target
+            fixed4 frag(v2f i, out float outDepth : SV_Depth) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float3 O = _WorldSpaceCameraPos;
@@ -135,13 +110,31 @@ Shader "HyperDream/MinecraftWorld"
                 if (_DepthOn > 0.5)
                 {
                     float2 duv = (D.xy / D.w + 1.0) * 0.5;
-                    z = clamp(DepthAt(duv), 0.2, _FarDist);
+                    // Outside the depth frame (narrower than the display, and lagging while the head turns) the sampler
+                    // would smear its edge into a rectangle of near cubes: leave it to the room layer, or use the far wall.
+                    bool inside = D.w > 0.0 && all(duv > 0.01) && all(duv < 0.99);
+                    if (!inside && _RoomOn > 0.5) discard;
+                    if (inside) z = clamp(DepthAt(duv), 0.2, _FarDist);
                 }
-                float3 P = O + (W - O) * (z / dw);
+                float3 Pw = O + (W - O) * (z / dw);
 
-                // The cube containing P, and the face of it that the ray enters (slab test).
+                // The cube containing P on the room's grid, and the face of it that the ray enters (slab test), all in
+                // grid space (a rotation and offset of world space, so distances along the ray are the same).
+                float3 P = mul(_WorldToGrid, float4(Pw, 1.0)).xyz;
+                float3 Ow = O;
+                float3 dw3 = d;
+                O = mul(_WorldToGrid, float4(O, 1.0)).xyz;
+                d = mul((float3x3)_WorldToGrid, d);
                 float s = _Voxel;
+                for (int pi = 0; pi < 4; pi++)
+                    if (pi < (int)_PersonCount && _PersonVoxel > 0.0 && all(Pw >= _PersonMin[pi].xyz) && all(Pw <= _PersonMax[pi].xyz))
+                        s = _PersonVoxel;
                 float3 C = floor(P / s);
+                // Entering effect: cubes switch on one after another.
+                if (Hash31(C) > _Reveal * 1.05) discard;
+                // With the room layer on, a cube the camera cannot see would only get a guessed colour, and the camera
+                // picture lags the head, so such cubes showed as a moving window: drop whole cubes outside the picture.
+                if (_RoomOn > 0.5 && CamPoint(mul(_GridToWorld, float4((C + 0.5) * s, 1.0)).xyz).z < 0.999) discard;
                 float3 dd = d;
                 dd = float3(abs(dd.x) < 1e-4 ? 1e-4 : dd.x, abs(dd.y) < 1e-4 ? 1e-4 : dd.y, abs(dd.z) < 1e-4 ? 1e-4 : dd.z);
                 float3 t0 = (C * s - O) / dd;
@@ -163,7 +156,7 @@ Shader "HyperDream/MinecraftWorld"
                 float3 pl = float3((N.x > 0.0) ? 1.0 : 0.0, (N.y > 0.0) ? 1.0 : 0.0, (N.z > 0.0) ? 1.0 : 0.0);
                 float2 tc = (floor(fuv * 8.0 + 0.0) + 0.5) / 8.0;
                 loc3 = axis.x > 0.5 ? float3(pl.x, tc.x, tc.y) : (axis.y > 0.5 ? float3(tc.x, pl.y, tc.y) : float3(tc.x, tc.y, pl.z));
-                float3 X = (C + loc3) * s;
+                float3 X = mul(_GridToWorld, float4((C + loc3) * s, 1.0)).xyz;
                 float3 sc = CamPoint(X);
                 float3 c = float3(0.0, 0.0, 0.0);
                 if (sc.z > 0.0) c = Tap(sc);
@@ -213,17 +206,16 @@ Shader "HyperDream/MinecraftWorld"
                 else tex = 1.0 + (n1 - 0.5) * 0.12;
                 col *= 1.0 + (tex - 1.0) * 0.55;
 
-                // Face shading like the game: top 1.0, front/back 0.8, sides 0.6, bottom 0.5.
-                float shade = axis.y > 0.5 ? (N.y > 0.0 ? 1.0 : 0.5) : (axis.z > 0.5 ? 0.8 : 0.6);
-                col *= shade;
+                // Face shading like the game (no outlines: the cube shape comes from shading and texture only).
+                col *= FaceShade(N);
 
-                // Dark edges where faces meet.
-                float2 e = min(fuv, 1.0 - fuv);
-                col *= lerp(_EdgeDark, 1.0, smoothstep(0.0, max(_EdgeWidth, 0.001) * 2.0, min(e.x, e.y)));
-
-                // Entering effect: cubes switch on one after another.
-                float on = step(Hash31(C), _Reveal * 1.05);
-                return fixed4(saturate(col) * on, on);
+                float4 clip = mul(UNITY_MATRIX_VP, float4(Ow + dw3 * (te + _LiveMargin + _LiveMarginPerM * te), 1.0));
+            #if defined(UNITY_REVERSED_Z)
+                outDepth = saturate(clip.z / clip.w);
+            #else
+                outDepth = saturate(clip.z / clip.w * 0.5 + 0.5);
+            #endif
+                return fixed4(saturate(col), 1.0);
             }
             ENDCG
         }

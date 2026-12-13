@@ -1,0 +1,11 @@
+MinecraftBlocks.png - 16x16 block textures for the Minecraft filter (8 x 2 tiles, order as in BlockTiles.cs).
+
+From "16x16 Block Texture Set" by ARoachIFoundOnMyPillow (OpenGameArt, 2023), licence CC0 1.0:
+https://opengameart.org/content/16x16-block-texture-set
+  tile 0 oak_planks, 1 cobblestone_bricks, 2 oak_log_top, 3 oak_log_side, 9 glass, 12 oak_leaves, 13 cobblestone
+
+Drawn for HyperDream and released under CC0 1.0:
+  tile 4 crafting table top, 5 wool, 6 chest side, 7 chest top, 8 black glass, 10 door, 11 glowstone,
+  14 plain planks, 15 grey
+
+No Mojang / Minecraft textures are included.
