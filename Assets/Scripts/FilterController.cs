@@ -111,12 +111,21 @@ namespace HyperDream
         static Color[] BuildRampMap(RampKind kind, float contrast, float brightness, float lift, float gain)
         {
             var map = new Color[256];
+            // Matrix: dark areas +3 EV (before the tone curve cuts them to black, and again on the dark ramp colours),
+            // bright greens boosted. tune.json "shadowEv" (0 = original look) and "highlightBoost" adjust it.
+            float ev = LiveTuning.Get("shadowEv", 3f), boost = LiveTuning.Get("highlightBoost", 0.8f);
             for (var i = 0; i < map.Length; i++)
             {
-                var tone = RedRamp.Tone(i / 255f, contrast, brightness, lift, gain);
                 float r, g, b;
-                if (kind == RampKind.Green) GreenRamp.Evaluate(tone, out r, out g, out b);
-                else if (kind == RampKind.Cuphead) CupheadRamp.Evaluate(tone, out r, out g, out b);
+                if (kind == RampKind.Green)
+                {
+                    var e = GreenRamp.LiftShadows(i / 255f * gain, ev);
+                    GreenRamp.Matrix(RedRamp.Tone(e, contrast, brightness, lift), ev, boost, out r, out g, out b);
+                    map[i] = new Color(r, g, b, 1f);
+                    continue;
+                }
+                var tone = RedRamp.Tone(i / 255f, contrast, brightness, lift, gain);
+                if (kind == RampKind.Cuphead) CupheadRamp.Evaluate(tone, out r, out g, out b);
                 else RedRamp.Evaluate(tone, out r, out g, out b);
                 map[i] = new Color(r, g, b, 1f);
             }

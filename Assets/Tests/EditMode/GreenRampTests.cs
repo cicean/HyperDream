@@ -31,5 +31,25 @@ namespace HyperDream.Tests
             Assert.Greater(mg, 0.45f);
             Assert.Less(mr, 0.15f);
         }
+
+        [Test]
+        public void Matrix_LiftsShadows_BoostsBrightGreens_StaysMonotonic()
+        {
+            GreenRamp.Evaluate(0.3f, out _, out var g0, out _);
+            GreenRamp.Matrix(0.3f, 3f, 0f, out _, out var gl, out _);
+            Assert.Greater(gl, g0 * 2f);                       // dark green raised a lot
+            GreenRamp.Matrix(0.6f, 0f, 0f, out _, out var gp, out _);
+            GreenRamp.Matrix(0.6f, 0f, 0.8f, out _, out var gb, out _);
+            Assert.Greater(gb, gp * 1.3f);                     // bright green boosted
+            Assert.Less(GreenRamp.LiftShadows(0.9f, 3f) - 0.9f, 0.01f); // highlights barely touched by the lift
+            var last = -1f;
+            for (var i = 0; i <= 50; i++)
+            {
+                GreenRamp.Matrix(i / 50f, 3f, 0.8f, out var r, out var g, out var b);
+                Assert.GreaterOrEqual(g, last - 1e-5f);
+                Assert.GreaterOrEqual(g, r - 1e-5f);
+                last = g;
+            }
+        }
     }
 }

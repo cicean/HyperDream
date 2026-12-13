@@ -19,6 +19,34 @@ namespace HyperDream
             new[] { 0.85f, 1.00f, 0.60f },
         };
 
+        /// <summary>
+        /// Raises the dark tones of a display value (0..1) by `ev` stops of light, fading out toward the mid-tones,
+        /// so shadows keep detail while highlights stay where they were. Monotonic for ev up to 3.
+        /// </summary>
+        public static float LiftShadows(float v, float ev)
+        {
+            var lin = (float)Math.Pow(Math.Max(0f, Math.Min(1f, v)), 2.2);
+            var w = (float)Math.Exp(-lin / 0.06f);
+            lin = Math.Min(1f, lin * (1f + ((float)Math.Pow(2, ev) - 1f) * w));
+            return (float)Math.Pow(lin, 1 / 2.2);
+        }
+
+        /// <summary>Matrix passthrough colour: the green ramp with shadows lifted `shadowEv` stops and bright greens boosted.</summary>
+        public static void Matrix(float tone, float shadowEv, float highlightBoost, out float r, out float g, out float b)
+        {
+            Evaluate(tone, out r, out g, out b);
+            var peak = Math.Max(r, Math.Max(g, b));
+            if (peak > 0f)
+            {
+                var s = LiftShadows(peak, shadowEv) / peak;
+                r *= s; g *= s; b *= s;
+                peak *= s;
+            }
+            var h = Math.Max(0f, Math.Min(1f, (peak - 0.15f) / 0.45f));
+            var gain = 1f + highlightBoost * h * h * (3f - 2f * h);
+            r = Math.Min(1f, r * gain); g = Math.Min(1f, g * gain); b = Math.Min(1f, b * gain);
+        }
+
         public static void Evaluate(float t, out float r, out float g, out float b)
         {
             t = Math.Max(0f, Math.Min(1f, t));
