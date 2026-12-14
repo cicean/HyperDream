@@ -30,7 +30,7 @@ MonoBehaviour:
   autoExposure: 1
   exposureTarget: 0.25
   exposureLogAverage: 0
-  detectPeople: 1
+  detectPeople: 0
   showTargetBoxes: 0
   overlayPrefab: {fileID: 1826950056119649446, guid: f9e368f275bf0884caeb56ada7250e39, type: 3}
   soundProfile: 3
