@@ -45,3 +45,15 @@
 - [ ] 7.1 Record a walk outside; report how far depth reaches in daylight
 - [ ] 7.2 Far cells: buildings, trees and sky in real colours, no seam complaint at the far distance
 - [ ] 7.3 Wearer accepts the street look, or the faults are listed for a follow-up change
+
+## 8. Follow-ups after the v2 implementation (not yet done, none verified)
+
+Implementation diverged from the original design: scan labels pick block textures, scan volumes are snapped OBB cubes, flat surfaces keep real colour with a light/dark block pattern, and a depth-fed 3D voxel grid (`MinecraftGrid.compute`, 12 cm cells) turns small and unscanned objects into stacked cubes. Design and spec text still need to be reconciled with this.
+
+- [ ] 8.1 Performance: ~20 fps on Quest 3 against a 72 target; isolate cost (anchor loops, normals, DDA, compute fuse)
+- [ ] 8.2 Scanned walls show messy brick stripes; use a calm plain tile for flat walls
+- [ ] 8.3 Voxel grid on device: verify no flicker, no stair edges on walls and floor, correct stereo; tune `cube`, `cubeEdge`, `cubeUp`, `cubeDown`
+- [ ] 8.4 Fridge and appliances: iron-block style by scan label instead of colour-picked tile
+- [ ] 8.5 Street (no room scan): only rough pixels become cubes; decide look for walls and floor
+- [ ] 8.6 Cubes follow world axes, not each object's orientation; decide whether to improve
+- [ ] 8.7 Reconcile design.md and specs with the implementation, add the retire marker for `minecraft-room-world`, and re-run EditMode tests
