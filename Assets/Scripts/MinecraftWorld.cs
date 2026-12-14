@@ -20,7 +20,11 @@ namespace HyperDream
     {
         [Tooltip("Material with shader HyperDream/MinecraftWorld; instanced so each filter keeps its own settings.")]
         [SerializeField] Material template;
+        [SerializeField] ComputeShader fuse;
         [SerializeField] float radius = 2f;
+        const int GridX = 48, GridY = 24, GridZ = 48;
+        RenderTexture occ;
+        int fuseKernel;
         [SerializeField] float revealSeconds = 2f;
         Material material;
         float started = -1f;          // set when the camera picture is first usable; until then nothing is drawn
@@ -40,7 +44,7 @@ namespace HyperDream
         static readonly (string key, string property)[] Tunables =
         {
             ("voxel", "_Voxel"), ("far", "_FarDist"), ("texels", "_Texels"), ("pattern", "_Pattern"), ("posterize", "_Posterize"),
-            ("grain", "_Grain"), ("edge", "_Edge"), ("shade", "_Shade"), ("layers", "_Layers"), ("normalSpan", "_NormalSpan"), ("yawSteps", "_YawSteps"), ("detail", "_Detail"), ("blockVary", "_BlockVary"), ("smallScale", "_SmallScale"),
+            ("grain", "_Grain"), ("edge", "_Edge"), ("shade", "_Shade"), ("layers", "_Layers"), ("normalSpan", "_NormalSpan"), ("yawSteps", "_YawSteps"), ("detail", "_Detail"), ("blockVary", "_BlockVary"), ("smallScale", "_SmallScale"), ("cubeEdge", "_CubeEdge"),
             ("scanTex", "_ScanTex"), ("saturation", "_Saturation"), ("gain", "_Gain"), ("gamma", "_Gamma"),
         };
         readonly float[] defaults = new float[Tunables.Length];
@@ -54,6 +58,19 @@ namespace HyperDream
             sphere.transform.localScale = Vector3.one * (radius * 2f);
 
             material = new Material(template) { name = template.name + " (instance)" };
+            if (fuse != null)
+            {
+                occ = new RenderTexture(GridX, GridY, 0, RenderTextureFormat.RHalf)
+                {
+                    dimension = UnityEngine.Rendering.TextureDimension.Tex3D, volumeDepth = GridZ, enableRandomWrite = true,
+                    filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat, name = "MinecraftOcc"
+                };
+                occ.Create();
+                fuseKernel = fuse.FindKernel("Fuse");
+                material.SetTexture("_OccTex", occ);
+                material.SetVector("_OccDim", new Vector4(GridX, GridY, GridZ, 0));
+            }
+            material.SetFloat("_OccOn", 0f);
             var r = sphere.GetComponent<MeshRenderer>();
             r.sharedMaterial = material;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -238,6 +255,7 @@ namespace HyperDream
                 }
                 Debug.Log($"[HyperDream] depth: manager={(depth != null)} supported={EnvironmentDepthManager.IsSupported} enabled={(depth != null && depth.enabled)} available={(depth != null && depth.IsDepthAvailable)} permission={Permission.HasUserAuthorizedPermission(OVRPermissionsRequester.ScenePermission)} scene={material.GetFloat("_SceneOn")}");
             }
+            UpdateDepthMap();
             UpdateScene();
 
             // Nothing is drawn (the normal passthrough shows) until the camera picture is usable; then the cubes build up.
@@ -297,8 +315,34 @@ namespace HyperDream
             return true;
         }
 
+        // Feeds the 3D map from the depth frame and tells the shader where the map is.
+        void UpdateDepthMap()
+        {
+            if (occ == null || depth == null || !depth.IsDepthAvailable) { material.SetFloat("_OccOn", 0f); return; }
+            var mats = Shader.GetGlobalMatrixArray("_EnvironmentDepthReprojectionMatrices");
+            var depthTexture = Shader.GetGlobalTexture(DepthTextureId);
+            if (mats == null || mats.Length < 2 || depthTexture == null) { material.SetFloat("_OccOn", 0f); return; }
+            var v = Mathf.Max(0.04f, LiveTuning.Get("cube", 0.12f));
+            var p = transform.position;
+            var origin = new Vector3Int(Mathf.FloorToInt(p.x / v) - GridX / 2, Mathf.FloorToInt((p.y - 1.9f) / v), Mathf.FloorToInt(p.z / v) - GridZ / 2);
+            var range = Mathf.Min(GridX, GridZ) * v * 0.5f - v;
+            fuse.SetTextureFromGlobal(fuseKernel, "_EnvironmentDepthTexture", "_EnvironmentDepthTexture");
+            fuse.SetTexture(fuseKernel, "_Occ", occ);
+            fuse.SetMatrix("_Reproj0", mats[0]);
+            fuse.SetMatrix("_Reproj1", mats[1]);
+            fuse.SetVector("_ZParams", Shader.GetGlobalVector("_EnvironmentDepthZBufferParams"));
+            fuse.SetInts("_Origin", origin.x, origin.y, origin.z, 0);
+            fuse.SetInts("_Dim", GridX, GridY, GridZ, 0);
+            fuse.SetVector("_Head", new Vector4(p.x, p.y, p.z, range));
+            fuse.SetVector("_Cfg", new Vector4(v, LiveTuning.Get("cubeUp", 0.25f), LiveTuning.Get("cubeDown", 0.05f), 0));
+            fuse.Dispatch(fuseKernel, GridX / 4, GridY / 4, GridZ / 4);
+            material.SetVector("_OccOrigin", new Vector4(origin.x, origin.y, origin.z, v));
+            material.SetFloat("_OccOn", 1f);
+        }
+
         void OnDestroy()
         {
+            if (occ != null) { occ.Release(); Destroy(occ); }
             if (depth != null) depth.enabled = false;
             if (material != null) Destroy(material);
         }

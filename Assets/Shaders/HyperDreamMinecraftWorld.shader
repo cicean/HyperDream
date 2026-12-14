@@ -20,6 +20,7 @@ Shader "HyperDream/MinecraftWorld"
         _Grain ("Grain strength", Float) = 0.15
         _Edge ("Darkening of the outer pixel ring of each face", Range(0, 1)) = 0
         _Detail ("Share of each pixel's own colour (the rest is the block's average)", Range(0, 1)) = 1
+        _CubeEdge ("Darkening of the outer pixel ring on depth-map cubes", Range(0, 1)) = 0.18
         _SmallScale ("Block size on small or uneven things, as a share of the flat block", Range(0.1, 1)) = 0.5
         _BlockVary ("Brightness difference between neighbouring blocks", Range(0, 0.3)) = 0.04
         _Shade ("Face shading strength", Range(0, 1)) = 0.8
@@ -66,7 +67,9 @@ Shader "HyperDream/MinecraftWorld"
 
             sampler2D _GrainTex, _Atlas;
             float _Voxel, _FarDist, _Texels, _Pattern, _Posterize, _Grain, _Edge, _Shade, _Layers, _YawSteps, _NormalSpan, _Detail, _BlockVary, _Reveal, _SmallScale;
-            float _DepthOn, _ScanTex, _ScanCount;
+            float _DepthOn, _ScanTex, _ScanCount, _OccOn, _CubeEdge;
+            sampler3D _OccTex;
+            float4 _OccOrigin, _OccDim;
             float _FlatScale, _VolStart;
             // Room scan (set by MinecraftWorld): world -> local matrix, half extents (xyz) + side tile (w), top tile.
             float4x4 _AnchorW2L[48];
@@ -153,6 +156,7 @@ Shader "HyperDream/MinecraftWorld"
                 float tP = 1e6;
                 float3 facing = d;
                 float rough = 0.0;
+                bool cubeHit = false;
                 if (_DepthOn > 0.5 && D.w > 0.0 && all(duv > 0.01) && all(duv < 0.99))
                 {
                     float z = DepthAt(duv);
@@ -253,21 +257,46 @@ Shader "HyperDream/MinecraftWorld"
                         float t = (floor(dot(H, N) / st + 0.5) * st - dot(O, N)) / min(dot(d, N), -1e-3);
                         if (t > 0.05 && abs(t - tP) < 2.0 * s) H = O + d * t;
                     }
-                    // Small or uneven things: the surface point is put into a small world-grid cube, and the ray is tested against
-                    // that cube, so these things are really made of cubes (top and side faces, seen differently by each eye).
-                    if (rough > 0.5)
+                    // Small or uneven things (and, with a room scan, everything that is not wall, floor or ceiling) are built from
+                    // whole cubes of a depth-fed 3D map: the ray walks the cells just in front of the surface and stops at the
+                    // first filled one, so the cube's top and side faces are real and each eye sees them from its own place.
+                    if (_OccOn > 0.5 && (rough > 0.5 || _ScanCount > 0.5))
                     {
-                        float sv = s * _FlatScale * _SmallScale;
-                        float3 lo = floor((O + d * tP + d * sv * 0.3) / sv) * sv;
-                        float3 ta = (lo - O) / dd, tb3 = (lo + sv - O) / dd;
-                        float3 tn = min(ta, tb3), tf = max(ta, tb3);
-                        float tE = max(tn.x, max(tn.y, tn.z)), tX = min(tf.x, min(tf.y, tf.z));
-                        if (tE < tX && tE > 0.05)
+                        float v = _OccOrigin.w;
+                        float3 cellf = floor((O + d * max(0.12, tP - 0.3)) / v);
+                        float3 stp = sgn;
+                        float3 tD = abs(v / dd);
+                        float3 tM = ((cellf + stp * 0.5 + 0.5) * v - O) / dd;
+                        float tc = max(0.12, tP - 0.3);
+                        [loop]
+                        for (int it = 0; it < 9; it++)
                         {
-                            H = O + d * tE;
-                            if (tn.y >= tn.x && tn.y >= tn.z) { N = float3(0, -sgn.y, 0); t1 = float3(1, 0, 0); t2 = float3(0, 0, 1); shade = N.y > 0.0 ? 1.0 : 0.5; }
-                            else if (tn.x >= tn.z) { N = float3(-sgn.x, 0, 0); t1 = float3(0, 0, 1); t2 = float3(0, 1, 0); shade = 0.6; }
-                            else { N = float3(0, 0, -sgn.z); t1 = float3(1, 0, 0); t2 = float3(0, 1, 0); shade = 0.8; }
+                            int a = (tM.x <= tM.y && tM.x <= tM.z) ? 0 : (tM.y <= tM.z ? 1 : 2);
+                            tc = a == 0 ? tM.x : (a == 1 ? tM.y : tM.z);
+                            if (tc > tP + 0.1) break;
+                            if (a == 0) { cellf.x += stp.x; tM.x += tD.x; } else if (a == 1) { cellf.y += stp.y; tM.y += tD.y; } else { cellf.z += stp.z; tM.z += tD.z; }
+                            float3 cd = _OccDim.xyz;
+                            bool inw = all(cellf >= _OccOrigin.xyz) && all(cellf < _OccOrigin.xyz + cd);
+                            float oc = inw ? tex3Dlod(_OccTex, float4((cellf - floor(cellf / cd) * cd + 0.5) / cd, 0)).r : 0.0;
+                            if (oc > 0.5)
+                            {
+                                float3 cen = (cellf + 0.5) * v;
+                                bool inPlane = false;
+                                for (int kp = 0; kp < (int)_VolStart; kp++)
+                                {
+                                    float3 lq = mul(_AnchorW2L[kp], float4(cen, 1.0)).xyz - _AnchorCtr[kp].xyz;
+                                    if (abs(lq.x) <= _AnchorExt[kp].x && abs(lq.y) <= _AnchorExt[kp].y && abs(lq.z) <= _AnchorExt[kp].z + 0.1) inPlane = true;
+                                }
+                                if (!inPlane)
+                                {
+                                    cubeHit = true;
+                                    H = O + d * tc;
+                                    if (a == 1) { N = float3(0, -sgn.y, 0); t1 = float3(1, 0, 0); t2 = float3(0, 0, 1); shade = N.y > 0.0 ? 1.0 : 0.5; }
+                                    else if (a == 0) { N = float3(-sgn.x, 0, 0); t1 = float3(0, 0, 1); t2 = float3(0, 1, 0); shade = 0.6; }
+                                    else { N = float3(0, 0, -sgn.z); t1 = float3(1, 0, 0); t2 = float3(0, 1, 0); shade = 0.8; }
+                                    break;
+                                }
+                            }
                         }
                     }
                 }
@@ -281,7 +310,7 @@ Shader "HyperDream/MinecraftWorld"
                     H = O + d * tBox;
                     shade = 0.8;
                 }
-                float sc = (gridHit || tP >= tBox - s) ? s : s * _FlatScale * lerp(1.0, _SmallScale, rough);
+                float sc = cubeHit ? _OccOrigin.w : ((gridHit || tP >= tBox - s) ? s : s * _FlatScale * lerp(1.0, _SmallScale, rough));
                 float2 hp = gridHit ? hpBox : float2(dot(H, t1), dot(H, t2)) / sc;
                 float2 cell = floor(hp);
                 float seed = Hash31(float3(cell, dot(abs(N), float3(1.0, 2.0, 3.0))));
@@ -335,7 +364,7 @@ Shader "HyperDream/MinecraftWorld"
                 c *= 1.0 + (tex2Dlod(_GrainTex, float4(fuv, 0, 0)).r * (255.0 / 127.5) - 1.0) * _Grain;
                 c *= lerp(1.0, shade, _Shade);
                 float ring = max(abs(fuv.x - 0.5), abs(fuv.y - 0.5)) > 0.4375 ? 1.0 : 0.0;
-                c *= 1.0 - _Edge * ring * (sc < s ? 0.0 : 1.0);
+                c *= 1.0 - (cubeHit ? _CubeEdge : _Edge * (sc < s ? 0.0 : 1.0)) * ring;
                 return fixed4(saturate(c), 1.0);
             }
             ENDCG

@@ -375,7 +375,7 @@ namespace HyperDream.EditorTools
             EditorUtility.SetDirty(mat);
 
             var root = new GameObject("MinecraftOverlay");
-            Wire(root.AddComponent<HyperDream.MinecraftWorld>(), ("template", mat));
+            Wire(root.AddComponent<HyperDream.MinecraftWorld>(), ("template", mat), ("fuse", AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Shaders/MinecraftGrid.compute")));
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             Object.DestroyImmediate(root);
             return prefab;
