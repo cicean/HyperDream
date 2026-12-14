@@ -79,6 +79,8 @@ Large surfaces SHALL be covered densely with code with strong contrast: dark gap
 ### Requirement: People and animals are ordinary objects
 People and animals SHALL NOT be detected, tracked, masked or drawn as a separate figure. They are surfaces like any other: their edges are drawn by the picture-edge lines, fine areas carry the tone dots, and code lands on them only where the measured surface is large and well measured. No mask, halo, box or cut-out shape SHALL move with them.
 
+When a face or surface is close or depth is missing, the fine detail SHALL use the tone-dot behavior specified in `openspec/changes/matrix-tone-dots/specs/matrix-filter/spec.md`.
+
 #### Scenario: Person in view
 - **WHEN** a person stands in view
 - **THEN** their outline and clothing edges are drawn as contour lines and tone dots like a piece of furniture, and nothing lags behind them as a shape of its own

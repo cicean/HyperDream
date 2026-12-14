@@ -3,14 +3,14 @@
 Scope: Matrix filter only. Do not edit other filters' scripts, shaders, scenes, assets or specs. Proposal only: nothing below is started.
 
 ## 1. Tone and dots
-- [ ] 1.1 Local contrast stretch of the passthrough luminance (blurred neighbourhood), shaping with `toneGamma`
-- [ ] 1.2 Screen-pixel hash grid, dot drawn when `hash < tone`; Matrix green colour, no white
-- [ ] 1.3 Dot cell size shrinking with distance to about one pixel
+- [x] 1.1 Local contrast stretch of the passthrough luminance (blurred neighbourhood), shaping with `toneGamma`
+- [x] 1.2 Screen-pixel hash grid, dot drawn when `hash < tone`; Matrix green colour, no white
+- [x] 1.3 Dot cell size shrinking with distance to about one pixel
 
 ## 2. Where and blend
-- [ ] 2.1 `miss` from invalid or unstable depth, `near` from distance; `wDots` smoothed in screen space
-- [ ] 2.2 Multiply the surface code and strand weights by `1 - wDots`; keep structure lines unchanged
-- [ ] 2.3 Tunables `dotGain`, `toneGamma`, `dotCell`, `dotNearA`, `dotNearB`, `dotContrast` in the existing table and `HyperDreamMatrixRain.mat`
+- [x] 2.1 `miss` from invalid or unstable depth, `near` from distance; `wDots` smoothed in screen space
+- [x] 2.2 Multiply the surface code and strand weights by `1 - wDots`; keep structure lines unchanged
+- [x] 2.3 Tunables `dotGain`, `toneGamma`, `dotCell`, `dotNearA`, `dotNearB`, `dotContrast` in the existing table and `HyperDreamMatrixRain.mat`
 
 ## 3. Device checks (Quest 3, phone-cast recording)
 - [ ] 3.1 Person at 0.5, 1 and 1.5 m: face form readable, no code on the figure, no halo or box
@@ -20,4 +20,4 @@ Scope: Matrix filter only. Do not edit other filters' scripts, shaders, scenes, 
 - [ ] 3.5 Frame rate at least the surface look's target over 30 s with a person close
 
 ## 4. Docs
-- [ ] 4.1 Update the `matrix-surface-rain` spec text on people ("ordinary objects") to point at this change once it is built
+- [x] 4.1 Update the `matrix-surface-rain` spec text on people ("ordinary objects") to point at this change once it is built

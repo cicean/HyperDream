@@ -74,6 +74,12 @@ Shader "HyperDream/MatrixRain"
         _AaPx ("Cell size on screen (px) below which glyphs fade", Range(1, 8)) = 3
         _SpeckSoft ("Speck blur (bigger and softer when near)", Range(0, 3)) = 1
         _DebugDepth ("Debug: show missing / near-clamped depth", Float) = 0
+        _DotGain ("Tone dot brightness", Range(0, 3)) = 1.4
+        _ToneGamma ("Tone dot mid-tone shaping", Range(0.5, 3)) = 1.6
+        _DotCell ("Tone dot base screen size (px)", Range(1, 2)) = 1.5
+        _DotNearA ("Tone dots begin nearer than (m)", Range(0.4, 2)) = 0.9
+        _DotNearB ("Tone dots are strongest nearer than (m)", Range(0.8, 3)) = 1.4
+        _DotContrast ("Tone dot local contrast strength", Range(0, 2)) = 1
         _Mask0 ("Silhouette 0", 2D) = "black" {}
         _Mask1 ("Silhouette 1", 2D) = "black" {}
         _Mask2 ("Silhouette 2", 2D) = "black" {}
@@ -118,6 +124,7 @@ Shader "HyperDream/MatrixRain"
             float _FarDist, _CellSize, _SurfaceGain, _CodeCap, _Cover, _SurfGamma, _SurfDark, _SurfBright, _WeakCut, _Parallax;
             float _Thermal, _EdgeStep, _FacingShade, _HeadSpeed, _ShimmerRate, _LineDepth, _LineCrease, _StippleGain, _Specks, _PeopleGain;
             float _GapShare, _ColSpread, _BaseDim, _FogNear, _FogFar, _FogMin, _NearGlow, _AaPx, _SpeckSoft, _DebugDepth;
+            float _DotGain, _ToneGamma, _DotCell, _DotNearA, _DotNearB, _DotContrast;
             float _DepthOn;             // 1 when the headset's depth is available (set by MatrixRain)
 
             // People and animals (silhouettes from the on-device segmentation model): box in the rain's coordinates
@@ -592,7 +599,7 @@ Shader "HyperDream/MatrixRain"
                 if (n > 2) { float2 a = SlotMask(_Mask2, _SilBox[2], _SilView[2], yaw01, tanPitch); if (a.x > r.x) r.z = _SilDist.z; r.xy = float2(max(r.x, a.x), max(r.y, a.y)); }
                 return r;
             }
-            float4 SurfaceLook(float3 O, float3 W, float yaw01, float tanPitch)
+            float4 SurfaceLook(float3 O, float3 W, float yaw01, float tanPitch, float2 pixel)
             {
                 float3 d = normalize(W - O);
                 float3 P;
@@ -707,12 +714,54 @@ Shader "HyperDream/MatrixRain"
                 lines *= lineFog;
                 lineD *= lineFog;
 
+                // Tone dots for depth holes and very near surfaces. This is screen-fixed and uses no recognition or tracking.
+                float dotNear = 1.0 - smoothstep(_DotNearA, _DotNearB, dist);
+                float missDots = hit ? 0.0 : 1.0;
+                float unstable = edge * smoothstep(0.02, 0.12, r);
+                float wDots = saturate(max(missDots, max(dotNear, unstable)));
+                wDots = smoothstep(0.0, 1.0, wDots);
+
+                float dotAlpha = 0.0;
+                float3 dotCol = float3(0.0, 0.0, 0.0);
+                float3 sp = ScenePoint(yaw01, tanPitch);
+                if (sp.z > 0.0)
+                {
+                    float lum = Lum(sp.xy) * Exposure();
+                    float blur = 0.0;
+                    float2 e = _SceneTex_TexelSize.xy * 18.0;
+                    blur += Lum(tex2D(_SceneTex, sp.xy + float2(e.x, 0.0)).rgb) * Exposure();
+                    blur += Lum(tex2D(_SceneTex, sp.xy - float2(e.x, 0.0)).rgb) * Exposure();
+                    blur += Lum(tex2D(_SceneTex, sp.xy + float2(0.0, e.y)).rgb) * Exposure();
+                    blur += Lum(tex2D(_SceneTex, sp.xy - float2(0.0, e.y)).rgb) * Exposure();
+                    blur += Lum(tex2D(_SceneTex, sp.xy + e).rgb) * Exposure();
+                    blur += Lum(tex2D(_SceneTex, sp.xy - e).rgb) * Exposure();
+                    blur += Lum(tex2D(_SceneTex, sp.xy + float2(e.x, -e.y)).rgb) * Exposure();
+                    blur += Lum(tex2D(_SceneTex, sp.xy + float2(-e.x, e.y)).rgb) * Exposure();
+                    blur *= 0.125;
+                    float lo = saturate(blur - 0.12 * _DotContrast);
+                    float hi = saturate(blur + 0.22 * _DotContrast);
+                    float lc = saturate((lum - lo) / max(hi - lo, 0.02));
+                    float tone = pow(lc, _ToneGamma);
+
+                    float px = lerp(_DotCell, 1.0, dotNear);
+                    float2 cell = floor(pixel / max(px, 1.0));
+                    float h = Hash21(cell);
+                    if (h < tone)
+                    {
+                        float2 f = frac(pixel / max(px, 1.0));
+                        float rdot = length(f - 0.5) * 2.0;
+                        dotAlpha = smoothstep(1.0, 0.72, rdot) * saturate(tone * _DotGain);
+                        dotCol = lerp(_Color.rgb, _HeadColor.rgb, 0.18 + 0.82 * tone);
+                    }
+                }
 
                 float3 tint = lerp(_Color.rgb, _HeadColor.rgb, head);
-                float3 col = tint * inten
+                float3 surfaceCol = tint * inten * (1.0 - wDots);
+                float3 col = surfaceCol
                            + lerp(_Color.rgb, _HeadColor.rgb, 0.35) * (lineD + figure) + thermalCol * (thermal + glow)
                            + stipple.rgb * _StippleGain * (1.0 + 3.0 * zone) + lines.rgb
                            + _HeadColor.rgb * (spk + headGlow);
+                col = lerp(col, col + dotCol * dotAlpha, wDots);
                 col *= vis;
                 col = pow(saturate(col), _SurfGamma);
                 float alpha = saturate(max(max(col.r, col.g), col.b) * 1.2) * _Cover;
@@ -739,7 +788,7 @@ Shader "HyperDream/MatrixRain"
 
                 // Until depth is ready (the first seconds, or no scene permission) nothing is drawn: no older look to fall back on.
                 if (_DepthOn < 0.5) return fixed4(0, 0, 0, 0);
-                return fixed4(SurfaceLook(_WorldSpaceCameraPos, i.wpos, yaw01, tanPitch));
+                return fixed4(SurfaceLook(_WorldSpaceCameraPos, i.wpos, yaw01, tanPitch, i.pos.xy));
             }
             ENDCG
         }

@@ -77,6 +77,8 @@ namespace HyperDream
             // anti-alias fade, soft specks, and a debug view of missing depth.
             ("gapShare", "_GapShare"), ("colSpread", "_ColSpread"), ("baseDim", "_BaseDim"), ("fogNear", "_FogNear"), ("fogFar", "_FogFar"),
             ("fogMin", "_FogMin"), ("nearGlow", "_NearGlow"), ("aaPx", "_AaPx"), ("speckSoft", "_SpeckSoft"), ("debugDepth", "_DebugDepth"),
+            ("dotGain", "_DotGain"), ("toneGamma", "_ToneGamma"), ("dotCell", "_DotCell"),
+            ("dotNearA", "_DotNearA"), ("dotNearB", "_DotNearB"), ("dotContrast", "_DotContrast"),
         };
         readonly float[] defaults = new float[Tunables.Length];
 

@@ -35,7 +35,7 @@ Scope: Matrix filter only. Do not edit other filters' scripts, shaders, scenes, 
 
 ## 5. Verify
 
-- [ ] 5.1 Unity import without errors; edit-mode tests pass (add tests for any new Core helper, e.g. azimuth snapping with hysteresis)
+- [x] 5.1 Unity import without errors; edit-mode tests pass (add tests for any new Core helper, e.g. azimuth snapping with hysteresis)
 - [ ] 5.2 Headset: plain wall, corridor, floor, ceiling, sofa, person: rain follows each surface's direction, shrinks with distance, stays stuck when the head moves
 - [ ] 5.2a Headset: the real scene (shops, people, signs) stays readable under the code; people are dark silhouettes; windows and wet floor carry the boldest code
 - [ ] 5.2d Headset: side walls carry vertical columns; people read as glowing code figures; specks drift in the air; selecting the filter shows the falling conversion
