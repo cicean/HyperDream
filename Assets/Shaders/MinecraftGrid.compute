@@ -1,0 +1,43 @@
+// Keeps a coarse 3D map of what the depth sees around the wearer: each cell goes up where depth says a surface lies
+// inside it and down where depth sees past it. The map is addressed modulo its size, so it follows the head without copying.
+#pragma kernel Fuse
+
+RWTexture3D<float> _Occ;
+Texture2DArray<float> _EnvironmentDepthTexture;
+float4x4 _Reproj0, _Reproj1;
+float4 _ZParams;
+int4 _Origin;
+int4 _Dim;
+float4 _Head;      // xyz head position, w range in metres
+float4 _Cfg;       // x voxel size, y step up, z step down
+
+[numthreads(4, 4, 4)]
+void Fuse(uint3 id : SV_DispatchThreadID)
+{
+    int3 cell = _Origin.xyz + int3(id);
+    int3 ti = ((cell % _Dim.xyz) + _Dim.xyz) % _Dim.xyz;
+    float v = _Cfg.x;
+    float3 wp = (float3(cell) + 0.5) * v;
+    if (distance(wp.xz, _Head.xz) > _Head.w) { _Occ[ti] = 0.0; return; }
+
+    uint w, h, n;
+    _EnvironmentDepthTexture.GetDimensions(w, h, n);
+    bool hit = false, vacant = false;
+    [unroll]
+    for (int e = 0; e < 2; e++)
+    {
+        float4 D = mul(e == 0 ? _Reproj0 : _Reproj1, float4(wp, 1.0));
+        if (D.w <= 0.1) continue;
+        float2 uv = (D.xy / D.w + 1.0) * 0.5;
+        if (any(uv < 0.02) || any(uv > 0.98)) continue;
+        float d = _EnvironmentDepthTexture.Load(int4(int2(uv * float2(w, h)), e, 0));
+        float ndc = d * 2.0 - 1.0;
+        float z = ndc >= 1.0 ? 10000.0 : _ZParams.x / (ndc + _ZParams.y);
+        float dz = D.w - z;
+        if (abs(dz) < v * 0.7) hit = true;
+        else if (dz < -v * 0.7) vacant = true;
+    }
+    float cur = _Occ[ti];
+    cur = hit ? min(1.0, cur + _Cfg.y) : (vacant ? max(0.0, cur - _Cfg.z) : cur);
+    _Occ[ti] = cur;
+}

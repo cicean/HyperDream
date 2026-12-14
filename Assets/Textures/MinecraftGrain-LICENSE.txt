@@ -1,0 +1,4 @@
+MinecraftGrain.png - 16x16 light/dark grain for the Minecraft filter (grey 127 = unchanged brightness).
+
+Drawn for HyperDream and released under CC0 1.0.
+No Mojang / Minecraft textures are included.

@@ -1,5 +1,5 @@
-// Shared by HyperDream/MinecraftWorld (live cubes) and HyperDream/MinecraftRoom (scanned room blocks): where a world
-// point lands in the camera picture, and the colour grade. Uniforms are set by MinecraftWorld on both materials.
+// For HyperDream/MinecraftWorld: where a world point lands in the camera picture, the colour grade and the face
+// shading. Uniforms are set by MinecraftWorld.
 #ifndef HYPERDREAM_MINECRAFT_COMMON
 #define HYPERDREAM_MINECRAFT_COMMON
 
@@ -21,23 +21,18 @@ float3 Grade(float3 c)
     return saturate(lerp(float3(g, g, g), c, _Saturation));
 }
 
-// Where a world point lands in the camera picture (taken from the camera's own position). z = weight: 0 outside the
-// camera's view, fading in over the picture's border.
-float3 CamPoint(float3 X)
+// Where a world point lands in the camera picture (taken from the camera's own position). Outside the picture the
+// position is held at the nearest edge, so every block has a colour and there is one colour rule for the whole view.
+float2 CamPoint(float3 X)
 {
-    if (_SceneOn < 0.5) return float3(0.0, 0.0, 0.0);
     float3 dc = mul((float3x3)_CamRot, X - _CamPos);
-    if (dc.z < 0.05) return float3(0.5, 0.5, 0.0);
-    float2 vp = float2(_CamA.x + _CamA.y * dc.x / dc.z, _CamA.z + _CamA.w * dc.y / dc.z);
-    // Outside the picture the border colour is carried outward and fades into the average colour over a wide band, so
-    // there is no visible frame where the camera view ends.
-    float outside = max(max(-vp.x, vp.x - 1.0), max(-vp.y, vp.y - 1.0));
-    return float3(clamp(vp, 0.01, 0.99), 1.0 - saturate(outside * 1.2));
+    if (dc.z < 0.05) return float2(0.5, 0.5);
+    return clamp(float2(_CamA.x + _CamA.y * dc.x / dc.z, _CamA.z + _CamA.w * dc.y / dc.z), 0.01, 0.99);
 }
 
-float3 Tap(float3 sp) { return Grade(tex2Dlod(_SceneTex, float4(sp.xy, 0, 0)).rgb); }
+float3 Tap(float2 uv) { return tex2Dlod(_SceneTex, float4(clamp(uv, 0.01, 0.99), 0, 0)).rgb; }
 
-// Face shading like the game, by the face normal in grid space: top 1.0, front/back 0.8, sides 0.6, bottom 0.5.
+// Face shading like the game, by the face normal: top 1.0, front/back 0.8, sides 0.6, bottom 0.5.
 float FaceShade(float3 N)
 {
     return abs(N.y) > 0.5 ? (N.y > 0.0 ? 1.0 : 0.5) : (abs(N.z) > 0.5 ? 0.8 : 0.6);

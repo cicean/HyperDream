@@ -198,8 +198,8 @@ namespace HyperDream.EditorTools
             depthManager.OcclusionShadersMode = Meta.XR.EnvironmentDepth.OcclusionShadersMode.None;
             depthManager.enabled = false;
 
-            // Room scan access for the Minecraft room layer: no automatic load (MinecraftRoom loads it when the filter
-            // starts) and no world lock, which would move the tracking space under the other filters.
+            // Room scan access for the Minecraft filter, which only uses it to name surfaces (texture choice): no automatic
+            // load (MinecraftWorld loads it) and no world lock, which would move the tracking space under the other filters.
             var mruk = new GameObject("MRUK").AddComponent<Meta.XR.MRUtilityKit.MRUK>();
             mruk.SceneSettings ??= new Meta.XR.MRUtilityKit.MRUK.MRUKSettings();
             mruk.SceneSettings.DataSource = Meta.XR.MRUtilityKit.MRUK.SceneDataSource.Device;
@@ -354,43 +354,28 @@ namespace HyperDream.EditorTools
         {
             Directory.CreateDirectory("Assets/Prefabs");
             var mat = FeedMaterial(materialPath, "HyperDream/MinecraftWorld");
-            mat.SetFloat("_Voxel", 0.125f);
-            mat.SetFloat("_LiveMargin", 0.2f);
-            mat.SetFloat("_LiveMarginPerM", 0.1f);
-            EditorUtility.SetDirty(mat);
-
-            // Scanned-room layer: 16x16 block atlas (point-sampled, readable for the tile means), room material, label table.
-            const string atlasPath = "Assets/Textures/MinecraftBlocks.png";
-            var importer = AssetImporter.GetAtPath(atlasPath) as TextureImporter;
+            // Light/dark grain: 16x16, sharp pixels, repeated, read as plain numbers (not colour).
+            const string grainPath = "Assets/Textures/MinecraftGrain.png";
+            var importer = AssetImporter.GetAtPath(grainPath) as TextureImporter;
             if (importer != null)
             {
                 importer.textureType = TextureImporterType.Default;
+                importer.sRGBTexture = false;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
                 importer.mipmapEnabled = false;
                 importer.filterMode = FilterMode.Point;
-                importer.wrapMode = TextureWrapMode.Clamp;
-                importer.alphaIsTransparency = true;
-                importer.isReadable = true;
+                importer.wrapMode = TextureWrapMode.Repeat;
                 importer.npotScale = TextureImporterNPOTScale.None;
                 importer.SaveAndReimport();
             }
-            var roomMat = FeedMaterial("Assets/Materials/HyperDreamMinecraftRoom.mat", "HyperDream/MinecraftRoom");
-            roomMat.SetTexture("_Atlas", AssetDatabase.LoadAssetAtPath<Texture2D>(atlasPath));
-            roomMat.SetFloat("_Voxel", 0.25f);
-            roomMat.SetFloat("_Tint", 0.25f);
-            roomMat.SetFloat("_TexMetres", 1f);
-            EditorUtility.SetDirty(roomMat);
-            const string tablePath = "Assets/Filters/MinecraftBlockTable.asset";
-            var table = AssetDatabase.LoadAssetAtPath<HyperDream.MinecraftBlockTable>(tablePath);
-            if (table == null)
-            {
-                table = ScriptableObject.CreateInstance<HyperDream.MinecraftBlockTable>();
-                table.ResetToDefaults();
-                AssetDatabase.CreateAsset(table, tablePath);
-            }
+            mat.SetTexture("_GrainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(grainPath));
+            mat.SetFloat("_Voxel", 0.3f);
+            mat.SetFloat("_Grain", 0f);
+            mat.SetTexture("_Atlas", AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/MinecraftBlocks.png"));   // point-sampled, readable
+            EditorUtility.SetDirty(mat);
 
             var root = new GameObject("MinecraftOverlay");
-            Wire(root.AddComponent<HyperDream.MinecraftWorld>(), ("template", mat), ("roomTemplate", roomMat), ("blockTable", table));
+            Wire(root.AddComponent<HyperDream.MinecraftWorld>(), ("template", mat), ("fuse", AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Shaders/MinecraftGrid.compute")));
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             Object.DestroyImmediate(root);
             return prefab;
@@ -406,7 +391,7 @@ namespace HyperDream.EditorTools
             filter.autoExposure = true;
             filter.exposureTarget = MatrixExposureTarget;
             filter.exposureLogAverage = false;
-            filter.detectPeople = true;              // people get bigger live cubes (MinecraftWorld); boxes are not drawn
+            filter.detectPeople = false;             // people are blocks like everything else
             filter.showTargetBoxes = false;
             EditorUtility.SetDirty(filter);
             return filter;
