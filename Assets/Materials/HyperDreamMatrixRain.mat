@@ -48,6 +48,11 @@ Material:
     - _Cover: 0.5
     - _DarkCut: 0.08
     - _Density: 0.75
+    - _DotCell: 1.5
+    - _DotContrast: 1
+    - _DotGain: 1.4
+    - _DotNearA: 0.9
+    - _DotNearB: 1.4
     - _EdgeHi: 0.2
     - _EdgeLo: 0.06
     - _EdgeShare: 0.35
@@ -90,6 +95,7 @@ Material:
     - _SurfGamma: 1.15
     - _SurfaceGain: 1.5
     - _Thermal: 0.45
+    - _ToneGamma: 1.6
     - _WeakCut: 0.06
     m_Colors:
     - _Color: {r: 0.09999997, g: 1, b: 0.29999998, a: 1}
