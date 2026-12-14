@@ -15,11 +15,12 @@ Shader "HyperDream/MinecraftWorld"
         _Voxel ("Block size in metres", Float) = 0.3
         _FarDist ("Half size of the far box around the wearer (m)", Float) = 4.5
         _Texels ("Pixels along a block face (1 = one colour per face)", Float) = 16
-        _Pattern ("Block texture strength (light/dark only)", Range(0, 1)) = 0.2
+        _Pattern ("Block texture strength (light/dark only)", Range(0, 1)) = 0.5
         _Posterize ("Colour steps (0 = off)", Float) = 0
         _Grain ("Grain strength", Float) = 0.15
-        _Edge ("Darkening of the outer pixel ring of each face", Range(0, 1)) = 0.35
+        _Edge ("Darkening of the outer pixel ring of each face", Range(0, 1)) = 0
         _Detail ("Share of each pixel's own colour (the rest is the block's average)", Range(0, 1)) = 1
+        _SmallScale ("Block size on small or uneven things, as a share of the flat block", Range(0.1, 1)) = 0.5
         _BlockVary ("Brightness difference between neighbouring blocks", Range(0, 0.3)) = 0.04
         _Shade ("Face shading strength", Range(0, 1)) = 0.8
         _Layers ("Depth steps per block (0 = faces lie on the real surface, 1 = whole blocks)", Float) = 1
@@ -64,7 +65,7 @@ Shader "HyperDream/MinecraftWorld"
             };
 
             sampler2D _GrainTex, _Atlas;
-            float _Voxel, _FarDist, _Texels, _Pattern, _Posterize, _Grain, _Edge, _Shade, _Layers, _YawSteps, _NormalSpan, _Detail, _BlockVary, _Reveal;
+            float _Voxel, _FarDist, _Texels, _Pattern, _Posterize, _Grain, _Edge, _Shade, _Layers, _YawSteps, _NormalSpan, _Detail, _BlockVary, _Reveal, _SmallScale;
             float _DepthOn, _ScanTex, _ScanCount;
             float _FlatScale, _VolStart;
             // Room scan (set by MinecraftWorld): world -> local matrix, half extents (xyz) + side tile (w), top tile.
@@ -108,7 +109,7 @@ Shader "HyperDream/MinecraftWorld"
                 float sat = (mx - mn) / max(mx, 0.001);
                 if (y > 0.95) return 11.0;
                 if (y < 0.07) return 8.0;
-                if (sat < 0.2) return y > 0.55 ? 15.0 : (y > 0.25 ? 1.0 : 13.0);
+                if (sat < 0.2) return y > 0.25 ? 15.0 : 13.0;
                 if (c.g >= c.r && c.g >= c.b) return c.r > c.g * 0.85 ? (y > 0.4 ? 0.0 : 3.0) : 12.0;   // yellow is wood
                 if (c.r >= c.b) return c.g > c.b * 1.15 ? (y > 0.4 ? 0.0 : 3.0) : 5.0;                    // orange/brown is wood
                 return y > 0.45 ? 9.0 : 5.0;
@@ -151,6 +152,7 @@ Shader "HyperDream/MinecraftWorld"
 
                 float tP = 1e6;
                 float3 facing = d;
+                float rough = 0.0;
                 if (_DepthOn > 0.5 && D.w > 0.0 && all(duv > 0.01) && all(duv < 0.99))
                 {
                     float z = DepthAt(duv);
@@ -177,6 +179,7 @@ Shader "HyperDream/MinecraftWorld"
                         float3 tx = flatX ? P1 - P2 : (abs(z1 - z) < abs(z2 - z) ? P1 - P0 : P0 - P2);
                         float3 ty = flatY ? P3 - P4 : (abs(z3 - z) < abs(z4 - z) ? P3 - P0 : P0 - P4);
                         facing = cross(tx, ty);
+                        rough = (flatX && flatY) ? 0.0 : 1.0;
                     }
                 }
 
@@ -261,7 +264,7 @@ Shader "HyperDream/MinecraftWorld"
                     H = O + d * tBox;
                     shade = 0.8;
                 }
-                float sc = (gridHit || tP >= tBox - s) ? s : s * _FlatScale;
+                float sc = (gridHit || tP >= tBox - s) ? s : s * _FlatScale * lerp(1.0, _SmallScale, rough);
                 float2 hp = gridHit ? hpBox : float2(dot(H, t1), dot(H, t2)) / sc;
                 float2 cell = floor(hp);
                 float seed = Hash31(float3(cell, dot(abs(N), float3(1.0, 2.0, 3.0))));
@@ -281,7 +284,7 @@ Shader "HyperDream/MinecraftWorld"
                 float2 pb = CamPoint(mid + t2 * 0.25 * sc) - pc;
                 float3 avg = Grade((Tap(pc + pa + pb) + Tap(pc + pa - pb) + Tap(pc - pa + pb) + Tap(pc - pa - pb)) * 0.25);
 
-                float3 c = lerp(avg, own, _Detail) * (1.0 + (frac(seed * 7.13) - 0.5) * 2.0 * _BlockVary);
+                float3 c = lerp(avg, own, _Detail) * (1.0 + (frac(seed * 7.13) - 0.5) * 2.0 * (_BlockVary + rough * 0.12));
 
                 // Block texture chosen by the face's colour; only its light/dark pattern is used, so the colour stays real.
                 float tile = PickTile(avg);

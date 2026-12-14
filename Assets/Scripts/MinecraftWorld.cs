@@ -40,7 +40,7 @@ namespace HyperDream
         static readonly (string key, string property)[] Tunables =
         {
             ("voxel", "_Voxel"), ("far", "_FarDist"), ("texels", "_Texels"), ("pattern", "_Pattern"), ("posterize", "_Posterize"),
-            ("grain", "_Grain"), ("edge", "_Edge"), ("shade", "_Shade"), ("layers", "_Layers"), ("normalSpan", "_NormalSpan"), ("yawSteps", "_YawSteps"), ("detail", "_Detail"), ("blockVary", "_BlockVary"),
+            ("grain", "_Grain"), ("edge", "_Edge"), ("shade", "_Shade"), ("layers", "_Layers"), ("normalSpan", "_NormalSpan"), ("yawSteps", "_YawSteps"), ("detail", "_Detail"), ("blockVary", "_BlockVary"), ("smallScale", "_SmallScale"),
             ("scanTex", "_ScanTex"), ("saturation", "_Saturation"), ("gain", "_Gain"), ("gamma", "_Gamma"),
         };
         readonly float[] defaults = new float[Tunables.Length];
@@ -144,7 +144,7 @@ namespace HyperDream
                 else if (a.PlaneRect.HasValue) { var r = a.PlaneRect.Value; c = new Vector3(r.center.x, r.center.y, 0f); e = new Vector3(r.width * 0.5f + 0.05f, r.height * 0.5f + 0.05f, 0.15f); }
                 else continue;
                 Debug.Log($"[HyperDream] Minecraft scan: {label} pos={a.transform.position:F2} plane={a.PlaneRect?.size:F2} box={a.VolumeBounds?.size:F2}");
-                if (a.VolumeBounds.HasValue) order = 2; else order = Mathf.Min(order, 1);
+                if (a.VolumeBounds.HasValue || order == 1) order = 2; else order = Mathf.Min(order, 1);
                 list.Add((order, a.transform.worldToLocalMatrix, c, new Vector4(e.x, e.y, e.z, side), top));
             }
             list.Sort((x, y) => x.order.CompareTo(y.order));

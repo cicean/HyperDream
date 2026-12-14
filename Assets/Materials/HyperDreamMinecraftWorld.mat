@@ -44,7 +44,7 @@ Material:
     - _Back: 4
     - _BlockVary: 0.04
     - _Detail: 1
-    - _Edge: 0.35
+    - _Edge: 0
     - _EdgeDark: 0.45
     - _EdgeWidth: 0.06
     - _FarDist: 4.5
@@ -59,13 +59,13 @@ Material:
     - _LiveMargin: 0.2
     - _LiveMarginPerM: 0.1
     - _NormalSpan: 4
-    - _Pattern: 0.2
+    - _Pattern: 0.5
     - _Posterize: 0
     - _Push: 0.03
     - _PushPerM: 0.01
     - _Reveal: 1
     - _Saturation: 1.4
-    - _ScanTex: 0.75
+    - _ScanTex: 0
     - _Shade: 0.8
     - _Size: 0.03
     - _Steps: 10
