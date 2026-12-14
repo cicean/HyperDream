@@ -253,6 +253,23 @@ Shader "HyperDream/MinecraftWorld"
                         float t = (floor(dot(H, N) / st + 0.5) * st - dot(O, N)) / min(dot(d, N), -1e-3);
                         if (t > 0.05 && abs(t - tP) < 2.0 * s) H = O + d * t;
                     }
+                    // Small or uneven things: the surface point is put into a small world-grid cube, and the ray is tested against
+                    // that cube, so these things are really made of cubes (top and side faces, seen differently by each eye).
+                    if (rough > 0.5)
+                    {
+                        float sv = s * _FlatScale * _SmallScale;
+                        float3 lo = floor((O + d * tP + d * sv * 0.3) / sv) * sv;
+                        float3 ta = (lo - O) / dd, tb3 = (lo + sv - O) / dd;
+                        float3 tn = min(ta, tb3), tf = max(ta, tb3);
+                        float tE = max(tn.x, max(tn.y, tn.z)), tX = min(tf.x, min(tf.y, tf.z));
+                        if (tE < tX && tE > 0.05)
+                        {
+                            H = O + d * tE;
+                            if (tn.y >= tn.x && tn.y >= tn.z) { N = float3(0, -sgn.y, 0); t1 = float3(1, 0, 0); t2 = float3(0, 0, 1); shade = N.y > 0.0 ? 1.0 : 0.5; }
+                            else if (tn.x >= tn.z) { N = float3(-sgn.x, 0, 0); t1 = float3(0, 0, 1); t2 = float3(0, 1, 0); shade = 0.6; }
+                            else { N = float3(0, 0, -sgn.z); t1 = float3(1, 0, 0); t2 = float3(0, 1, 0); shade = 0.8; }
+                        }
+                    }
                 }
                 else
                 {
