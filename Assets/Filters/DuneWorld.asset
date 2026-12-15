@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aebd1249a30608c4581788989d6f1935, type: 3}
+  m_Name: DuneWorld
+  m_EditorClassIdentifier: Assembly-CSharp::Floret.FilterDefinition
+  displayName: Dune World
+  feedMaterial: {fileID: 0}
+  stylePeriphery: 1
+  peripheryBrightness: 0.14
+  peripheryContrast: 0.15
+  peripherySaturation: -1
+  useRamp: 1
+  rampKind: 3
+  rampContrast: 0.1
+  rampBrightness: 0.02
+  rampLift: 0.7
+  edgeRendering: 0
+  edgeColor: {r: 0.06, g: 0.04, b: 0.05, a: 1}
+  fixedGain: 1.6
+  systemPassthroughOnly: 1
+  autoExposure: 1
+  exposureTarget: 0.32
+  exposureLogAverage: 1
+  detectPeople: 0
+  showTargetBoxes: 0
+  overlayPrefab: {fileID: 7747139177308646738, guid: 2fc42a1a5cc5e0f4e9d90bcfc4c298c5, type: 3}
+  soundProfile: 5
+  entryClip: {fileID: 8300000, guid: 2fe1ad0870abb814a86b96524235a527, type: 3}
+  ambientClip: {fileID: 0}
+  ambientIsMusic: 0

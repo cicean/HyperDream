@@ -1,0 +1,73 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &7747139177308646738
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6480136689652461180}
+  - component: {fileID: 1961183726149893372}
+  - component: {fileID: 7005461369021243818}
+  m_Layer: 0
+  m_Name: DuneWorldOverlay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6480136689652461180
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7747139177308646738}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1961183726149893372
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7747139177308646738}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dbb16b36a9e18494490bf369448d9f8d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Floret.DuneIntro
+  template: {fileID: 2100000, guid: 4050028041aaa214281c6602576a6ef3, type: 2}
+  title: D U N E    F I L T E R
+  subtitle: F O R    Q U E S T    3
+  wormSeconds: 2
+  cardSeconds: 2
+  fadeSeconds: 0.5
+  clip: {fileID: 32900000, guid: 49a4c37d39bed5a42a591e0e62ae58b4, type: 3}
+  coverTanHalfHeight: 0.85
+  depthShift: 0.012
+--- !u!114 &7005461369021243818
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7747139177308646738}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7003063e01f8f16408ecad0fe8202fd7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Floret.DuneWorld
+  template: {fileID: 2100000, guid: 2e1649281500ebd4cb93dd539965f909, type: 2}
+  revealSeconds: 2
+  sunElevation: 18
+  sunAzimuth: 60
+  farDistance: 4.5

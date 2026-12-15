@@ -40,8 +40,15 @@ Material:
     - _PanelSize: 0.7
     - _Relief: 1.2
     - _Reveal: 1
+    - _Rim: 1
     - _SandDensity: 0.55
+    - _SandFloor: 1
+    - _ShadeFloor: 0.55
+    - _Shadow: 0.8
+    - _Sky: 0.75
+    - _SunGain: 1
     - _Vignette: 0.4
+    - _Walk: 0
     - _WeakCut: 0.06
     - _WindSpeed: 1
     m_Colors: []
