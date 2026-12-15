@@ -151,6 +151,8 @@ namespace HyperDream.EditorTools
                 BuildMinecraftOverlay("Assets/Prefabs/MinecraftOverlay.prefab", "Assets/Materials/HyperDreamMinecraftWorld.mat"));
             var cuphead = CupheadFilterAsset("Assets/Filters/Cuphead.asset", "Cuphead",
                 BuildCupheadOverlay("Assets/Prefabs/CupheadOverlay.prefab", "Assets/Materials/HyperDreamCupheadToon.mat"));
+            var dune = DuneFilterAsset("Assets/Filters/Dune.asset", "Dune",
+                BuildDuneOverlay("Assets/Prefabs/DuneOverlay.prefab", "Assets/Materials/FloretDuneSietch.mat"));
             var hud = FilterAsset("Assets/Filters/HUD.asset", "HUD", hudMat, BuildHudOverlay());
             hud.useRamp = true;                      // periphery gets the same red ramp as the feed
             hud.rampContrast = RampContrast;
@@ -223,11 +225,12 @@ namespace HyperDream.EditorTools
             Wire(controllerGo.AddComponent<HyperDream.FilterAudio>(), ("controller", controller));
             var cso = new SerializedObject(controller);
             var list = cso.FindProperty("filters");
-            list.arraySize = 4;
+            list.arraySize = 5;
             list.GetArrayElementAtIndex(0).objectReferenceValue = hud;
             list.GetArrayElementAtIndex(1).objectReferenceValue = matrix;
             list.GetArrayElementAtIndex(2).objectReferenceValue = minecraft;
             list.GetArrayElementAtIndex(3).objectReferenceValue = cuphead;
+            list.GetArrayElementAtIndex(4).objectReferenceValue = dune;
             cso.FindProperty("rawMaterial").objectReferenceValue = rawMat;
             cso.FindProperty("display").objectReferenceValue = display;
             cso.FindProperty("toast").objectReferenceValue = toast;
@@ -442,6 +445,51 @@ namespace HyperDream.EditorTools
             return filter;
         }
 
+        // Overlay prefab for the Dune filter: a host object with DuneSietch and its own material (shader defaults are the
+        // starting values; tuned on device through tune.json).
+        static GameObject BuildDuneOverlay(string prefabPath, string materialPath)
+        {
+            Directory.CreateDirectory("Assets/Prefabs");
+            var mat = FeedMaterial(materialPath, "Floret/DuneSietch");
+            EditorUtility.SetDirty(mat);
+            var root = new GameObject("DuneOverlay");
+            Wire(root.AddComponent<HyperDream.DuneSietch>(), ("template", mat));
+            root.AddComponent<HyperDream.DuneCostume>();
+            var introMat = FeedMaterial("Assets/Materials/FloretDuneIntro.mat", "Floret/DuneIntro");
+            EditorUtility.SetDirty(introMat);
+            Wire(root.AddComponent<HyperDream.DuneIntro>(), ("template", introMat),
+                ("clip", AssetDatabase.LoadAssetAtPath<UnityEngine.Video.VideoClip>("Assets/Video/DuneIntro.mp4")));   // null: procedural intro
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+            Object.DestroyImmediate(root);
+            return prefab;
+        }
+
+        // Dune (Arrakis): the system passthrough carries the ochre ramp over the whole view; the overlay (added with the sietch
+        // surfaces) draws haze, carved relief, sand and the costume. Low contrast and lifted shadows: a hazy, nearly monochrome
+        // desert, not a hard grade. People detection feeds the costume, so no Terminator boxes.
+        static HyperDream.FilterDefinition DuneFilterAsset(string path, string displayName, GameObject overlay)
+        {
+            var filter = FilterAsset(path, displayName, null, overlay);
+            filter.useRamp = true;
+            filter.rampKind = HyperDream.RampKind.Arrakis;
+            filter.rampContrast = DuneContrast;
+            filter.rampBrightness = DuneBrightness;
+            filter.rampLift = DuneLift;
+            filter.stylePeriphery = true;
+            filter.systemPassthroughOnly = true;
+            filter.autoExposure = true;
+            filter.exposureTarget = DuneExposureTarget;
+            filter.exposureLogAverage = true;        // a lit window or lamp must not darken the whole room
+            filter.edgeRendering = false;
+            filter.detectPeople = true;
+            filter.showTargetBoxes = false;
+            filter.soundProfile = HyperDream.SoundProfile.Dune;   // synthesised drone and chant pad; the intro sound below
+            // Intro sound: the audio of the 10 s intro video (Assets/Audio/DuneIntro.wav), played as the entry sound; absent: the synthesised rumble.
+            filter.entryClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Audio/DuneIntro.wav");   // null: SoundSynth.DuneEntry
+            EditorUtility.SetDirty(filter);
+            return filter;
+        }
+
         static Material FlatMaterial(string path, Color color)
         {
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -497,6 +545,8 @@ namespace HyperDream.EditorTools
         // Matrix look: a little darker than the Terminator look so the rain stands out.
         // Tuned on the headset with tune.json (see openspec change matrix-rain-filter).
         const float MatrixContrast = 0.6f, MatrixBrightness = -0.3f, MatrixLift = 1.0f, MatrixExposureTarget = 0.25f;
+        // Dune: starting values, tuned on device from screen captures.
+        const float DuneContrast = 0.1f, DuneBrightness = 0.02f, DuneLift = 0.7f, DuneExposureTarget = 0.32f;
 
         // Icon art (made by a script, see the openspec change notes): the full icon, and the two layers Android's
         // adaptive icon needs. The foreground keeps everything inside the middle 58 % of the image (the circular

@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &4795764783111140736
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7045727317283941395}
+  - component: {fileID: 7461425919666598099}
+  - component: {fileID: 5065940744077993779}
+  - component: {fileID: 7309260881117640649}
+  m_Layer: 0
+  m_Name: DuneOverlay
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7045727317283941395
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4795764783111140736}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7461425919666598099
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4795764783111140736}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 155b720db0450134da8ddf9163db67ed, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Floret.DuneSietch
+  template: {fileID: 2100000, guid: a481fbc4871b06e469cfcefeb9915aee, type: 2}
+  radius: 2
+  revealSeconds: 2.5
+  windOffset: 90
+--- !u!114 &5065940744077993779
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4795764783111140736}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bbdef51c6c85c164fbf7507625b7eaa8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Floret.DuneCostume
+  revealDelay: 1
+  revealSeconds: 1
+--- !u!114 &7309260881117640649
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4795764783111140736}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dbb16b36a9e18494490bf369448d9f8d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Floret.DuneIntro
+  template: {fileID: 2100000, guid: 4050028041aaa214281c6602576a6ef3, type: 2}
+  title: D U N E    F I L T E R
+  subtitle: F O R    Q U E S T    3
+  wormSeconds: 2
+  cardSeconds: 2
+  fadeSeconds: 0.5
+  clip: {fileID: 32900000, guid: 49a4c37d39bed5a42a591e0e62ae58b4, type: 3}
+  screenWidth: 2.1
+  screenDistance: 1.4

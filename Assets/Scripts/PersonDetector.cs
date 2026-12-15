@@ -161,6 +161,34 @@ namespace HyperDream
             return into.Count;
         }
 
+        /// <summary>The transform the target boxes live under (box corners are in its local space).</summary>
+        public Transform BoxParent => boxParent;
+
+        /// <summary>Read-only view of one tracked person for overlays that dress people (the Dune costume).</summary>
+        public struct PersonSnapshot
+        {
+            public int Id;
+            public Vector3 LowerLeft, UpperRight;   // room-space box corners
+            public bool HasFace;                    // nose and eyes found by the pose model
+            public Vector3 Face;                    // box-relative nose (x, y) and face width (z), valid when HasFace
+            public float[] Contour;                 // smoothed silhouette, box-relative x, y pairs; null when none yet (do not modify)
+            public float Age;                       // seconds since first seen
+        }
+
+        /// <summary>Current people with their face anchor and silhouette outline; additive, nothing else reads it on its own path.</summary>
+        public int CopyPeople(List<PersonSnapshot> into)
+        {
+            into.Clear();
+            foreach (var t in targets.Values)
+                if (Time.unscaledTime - t.LastSeen <= holdSeconds)
+                    into.Add(new PersonSnapshot
+                    {
+                        Id = t.Id, LowerLeft = t.ShownLL, UpperRight = t.ShownUR, HasFace = t.HasFace, Face = t.Face,
+                        Contour = t.Contour.Has ? t.Contour.Shown : null, Age = Time.unscaledTime - t.Born,
+                    });
+            return into.Count;
+        }
+
         public string Status { get; private set; } = "off";
 
         void Start()

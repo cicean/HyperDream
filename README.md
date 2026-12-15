@@ -14,7 +14,7 @@ view into a **Minecraft world**.
 - **Immersive filtered view.** The middle of the view comes from the headset cameras (stereo, one camera per eye). The
   edges, which the cameras do not cover, come from the system passthrough with the same look. The camera picture fades
   into the edges, so there is no visible window.
-- **Filters.** HUD (black and white, red frame, side panels, person boxes), Matrix, Minecraft (the real room rebuilt as 3D cubes from the headset depth, needs the scene permission) and Cuphead (a 1930s hand-drawn cartoon: cel fills, ink outlines, paper texture, film grain, 12 Hz boil). Switch with the right controller.
+- **Filters.** HUD (black and white, red frame, side panels, person boxes), Matrix, Minecraft (the real room rebuilt as 3D cubes from the headset depth, needs the scene permission), Cuphead (a 1930s hand-drawn cartoon: cel fills, ink outlines, paper texture, film grain, 12 Hz boil) and Dune (Arrakis: a hazy ochre desert grade, with carved sietch surfaces, wind sand and a desert costume for people being added). Switch with the right controller.
 - **Person detection on the headset.** A small model (YOLO11n) runs a few times per second. Boxes are anchored in the
   room, smoothed, and keep the same id for the same person.
 - **Privacy.** Camera frames are processed on the device only. They are never saved or sent anywhere, and the built app
