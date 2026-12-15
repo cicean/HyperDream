@@ -75,7 +75,7 @@ namespace HyperDream
             ("peopleGain", "_PeopleGain"),
             // Depth and contrast: dark gaps, column brightness spread, dimmed real view, distance fog, near glow,
             // anti-alias fade, soft specks, and a debug view of missing depth.
-            ("gapShare", "_GapShare"), ("colSpread", "_ColSpread"), ("baseDim", "_BaseDim"), ("fogNear", "_FogNear"), ("fogFar", "_FogFar"),
+            ("gapShare", "_GapShare"), ("colSpread", "_ColSpread"), ("baseDim", "_BaseDim"), ("lineGlow", "_LineGlow"), ("edgeFade", "_EdgeFade"), ("depthBorder", "_DepthBorder"), ("fogNear", "_FogNear"), ("fogFar", "_FogFar"),
             ("fogMin", "_FogMin"), ("nearGlow", "_NearGlow"), ("aaPx", "_AaPx"), ("speckSoft", "_SpeckSoft"), ("debugDepth", "_DebugDepth"),
             ("dotGain", "_DotGain"), ("toneGamma", "_ToneGamma"), ("dotCell", "_DotCell"),
             ("dotNearA", "_DotNearA"), ("dotNearB", "_DotNearB"), ("dotContrast", "_DotContrast"),
