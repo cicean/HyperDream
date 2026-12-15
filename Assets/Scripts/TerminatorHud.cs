@@ -51,11 +51,12 @@ namespace HyperDream
         const float HudWidth = 1.40f, HudHeight = 0.92f;   // the HUD plane, as the compass and the grid use it
         readonly SearchMode search = new SearchMode();
         Transform searchRoot, searchGrid, searchReticle, searchSquare, searchVLine, searchHLine;
-        TextPair searchTop, searchBottom;
+        TextPair searchTop, searchBottom, depthAnalysis;
         Material discMaterial, scanLineMaterial;
         Texture2D discTexture;
         float searchTyped, sceneGridAge;
         int searchShownTop, searchShownBottom;
+        int depthLockShownId = -1, depthShownChars;
         string searchTopFull = "";
         const float GridCell = 0.032f;
         int shownPage = -1;
@@ -74,6 +75,7 @@ namespace HyperDream
             compass = BuildCompass();
             star = BuildStar();
             BuildSearch();
+            BuildDepthAnalysis();
             grid = BuildGrid();
         }
 
@@ -88,7 +90,12 @@ namespace HyperDream
             model.Tick(Time.unscaledDeltaTime);
             if (model.PageIndex != shownPage) BindPage();
 
-            dim = Mathf.MoveTowards(dim, (Focused || ObjectScanned || search.Active) ? 0f : TargetsVisible ? DimmedAlpha : 1f, Time.unscaledDeltaTime * 3f);
+            var rg = TerminatorRoomGrid.Instance;
+            var depthLock = rg != null && rg.HasActiveLock;
+            var hide2DGrid = rg != null && rg.Suppresses2DOutline && !Analysing;
+            if (grid != null && hide2DGrid && grid.gameObject.activeSelf) grid.gameObject.SetActive(false);
+
+            dim = Mathf.MoveTowards(dim, (Focused || ObjectScanned || depthLock || search.Active) ? 0f : TargetsVisible ? DimmedAlpha : 1f, Time.unscaledDeltaTime * 3f);
             var alpha = model.Alpha * dim;
             var blocks = model.Page.Blocks;
             for (var i = 0; i < blocks.Length; i++)
@@ -109,7 +116,8 @@ namespace HyperDream
 
             if (compassCross != null) compassCross.localRotation = Quaternion.Euler(0f, 0f, -Time.unscaledTime * 30f);
             UpdateStar();
-            UpdateSearch();
+            UpdateSearch(depthLock, hide2DGrid);
+            UpdateDepthAnalysis(rg, depthLock);
 
             var c = lineMaterial.color;
             c.a = alpha;
@@ -145,7 +153,8 @@ namespace HyperDream
                 }
                 Place(texts[i], b);
             }
-            grid.gameObject.SetActive(showGrid);
+            var hide2DGrid = TerminatorRoomGrid.Instance != null && TerminatorRoomGrid.Instance.Suppresses2DOutline && !Analysing;
+            grid.gameObject.SetActive(showGrid && !hide2DGrid);
         }
 
         void Place(TextPair pair, HudBlock b)
@@ -364,16 +373,71 @@ namespace HyperDream
             searchRoot.gameObject.SetActive(false);
         }
 
-        void UpdateSearch()
+        void BuildDepthAnalysis()
+        {
+            depthAnalysis = MakeText("DepthAnalysis");
+            foreach (var tm in new[] { depthAnalysis.Main, depthAnalysis.Shadow })
+            {
+                tm.anchor = TextAnchor.UpperRight;
+                tm.alignment = TextAlignment.Right;
+                tm.characterSize = bodySize * 1.1f;
+            }
+            depthAnalysis.Main.transform.localPosition = HudPoint(0.95f, 0.84f, distance);
+            depthAnalysis.Shadow.transform.localPosition = depthAnalysis.Main.transform.localPosition + new Vector3(0.0016f, -0.0016f, 0.002f);
+            depthAnalysis.Main.gameObject.SetActive(false);
+            depthAnalysis.Shadow.gameObject.SetActive(false);
+        }
+
+        void UpdateDepthAnalysis(TerminatorRoomGrid rg, bool depthLock)
+        {
+            if (depthAnalysis.Main == null) return;
+            var show = depthLock && !Focused && !Analysing;
+            if (depthAnalysis.Main.gameObject.activeSelf != show)
+            {
+                depthAnalysis.Main.gameObject.SetActive(show);
+                depthAnalysis.Shadow.gameObject.SetActive(show);
+            }
+            if (!show)
+            {
+                depthLockShownId = -1;
+                depthShownChars = 0;
+                return;
+            }
+
+            if (rg.LockId != depthLockShownId)
+            {
+                depthLockShownId = rg.LockId;
+                depthShownChars = 0;
+            }
+
+            var sz = rg.LockedSize * 100f;
+            var dist = rg.LockedDistance;
+            var pct = Mathf.RoundToInt(rg.LockProgress * 100f);
+            var status = pct >= 99 ? "LOCKED" : "MAPPING";
+            var full = $"TARGET ACQUIRED\nANALYSIS: OBJECT #{rg.LockId:D3}\nDIM  {sz.x:F0} x {sz.y:F0} x {sz.z:F0} CM\nDIST {dist:F2} M\nSCAN {pct}%\nSTATUS {status}";
+            var reveal = Mathf.Min(full.Length, Mathf.CeilToInt(full.Length * Mathf.Clamp01(rg.LockElapsed / 0.55f)));
+            if (reveal > depthShownChars) HudTypeSound.Typed();
+            depthShownChars = reveal;
+            var text = full.Substring(0, reveal);
+            if (depthAnalysis.Main.text != text)
+            {
+                depthAnalysis.Main.text = text;
+                depthAnalysis.Shadow.text = text;
+            }
+            SetAlpha(depthAnalysis, 1f);
+        }
+
+        void UpdateSearch(bool depthLock, bool hide2DGrid)
         {
             if (searchRoot == null) return;
+            var anyScanning = Scanning || depthLock;
             var centres = new (float x, float y)[SearchCentres.Count];
             for (var i = 0; i < centres.Length; i++) centres[i] = (SearchCentres[i].x, SearchCentres[i].y);
-            search.Update(Time.unscaledDeltaTime, Scanning, centres, HasScanTarget ? ((float, float)?)(ScanTarget.x, ScanTarget.y) : null);
-            var on = search.Active;
+            search.Update(Time.unscaledDeltaTime, anyScanning, centres, HasScanTarget ? ((float, float)?)(ScanTarget.x, ScanTarget.y) : null);
+            var on = search.Active && !depthLock;
             // The film also shows the grid with its two jumping lines in the upper right for the first seconds of a scan (0.25-2.75 s, 32 s, 40 s), then drops it.
-            sceneGridAge = Scanning ? sceneGridAge + Time.unscaledDeltaTime : 0f;
-            var sceneGrid = !on && Scanning && sceneGridAge < 2.8f;
+            sceneGridAge = anyScanning ? sceneGridAge + Time.unscaledDeltaTime : 0f;
+            var sceneGrid = !on && anyScanning && !hide2DGrid && sceneGridAge < 2.8f;
             var show = on || sceneGrid;
             if (searchRoot.gameObject.activeSelf != show) { searchRoot.gameObject.SetActive(show); if (on) { searchTyped = 0f; searchShownTop = searchShownBottom = 0; } }
             if (!show) return;
@@ -398,7 +462,7 @@ namespace HyperDream
             searchReticle.localPosition = HudPoint(reticle.x, reticle.y, distance - 0.001f);
 
             // The grid grows from its top-left corner; the two bright lines jump about inside it.
-            searchGrid.gameObject.SetActive(!search.Acquired);
+            searchGrid.gameObject.SetActive(!search.Acquired && !hide2DGrid);
             searchGrid.localScale = Vector3.one * search.GridGrow;
             var lines = search.ScanLines;
             float gw = SearchMode.GridCols * GridCell, gh = SearchMode.GridRows * GridCell;

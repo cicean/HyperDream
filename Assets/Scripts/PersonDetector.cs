@@ -854,6 +854,7 @@ namespace HyperDream
             scan.Lock = scanMode == LivingMode.Head && scan.Current >= LivingKey;
             if (scan.Current >= LivingKey)
             {
+                TerminatorRoomGrid.Instance?.SetLivingActive(true);
                 highlight?.Hide();
                 var drawn = false;
                 if (living != null)
@@ -884,6 +885,7 @@ namespace HyperDream
                 return;
             }
             TerminatorHud.Focused = false;
+            TerminatorRoomGrid.Instance?.SetLivingActive(false);
             if (display != null && display.Frozen) display.Freeze(false);
             living?.Hide();
             var sll = Vector3.zero;
@@ -924,12 +926,16 @@ namespace HyperDream
             if (diagnostics != null && diagnostics.IsAwaitingDisplay(shown.Id) && diagnostics.FullFrameContour.Has)
                 contour = diagnostics.FullFrameContour;
 #endif
+            var suppressOutline = false;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             var eyeSpace = LiveTuning.Get("outlineStereoCorners", 0f) > 0.5f && display != null;
             stereoCorners.Track(shown.Id);
-            highlight.SuppressOutline = eyeSpace;
+            suppressOutline = eyeSpace;
             if (eyeSpace) stereoCorners.Draw(display); else stereoCorners.Hide();
 #endif
+            // Non-living objects are scanned by the stereo depth shader; living targets keep the existing 2D outline and zoom path.
+            var gridCovers = !IsLiving(shown.ClassId) && TerminatorRoomGrid.Instance != null && TerminatorRoomGrid.Instance.Suppresses2DOutline;
+            highlight.SuppressOutline = suppressOutline || gridCovers;
             highlight.Set(sll, sur, shown.Id, shown.ClassId, contour, HiddenPoints(contour, shown.View, shown.Id, -1),
                 scan.ScanTime, 1f, useQuad ? localQuad : (OutlineQuad?)null);
             TerminatorHud.ObjectScanned = true;
@@ -939,6 +945,8 @@ namespace HyperDream
                 stereoCorners.TrySample(camera_, display.RightCamera, q, contour.Shown, shown.Id, ObjectScan.Name(shown.ClassId));
 #endif
         }
+
+        static bool IsLiving(int coco) => coco == 0 || (coco >= 15 && coco <= 19) || coco == 21;
 
         bool HeadBox(ObjectTarget o, float d, out Vector3 ll, out Vector3 ur) => HeadRect(o.ShownLL, o.ShownUR, d, out ll, out ur);
 

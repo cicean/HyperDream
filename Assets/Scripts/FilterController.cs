@@ -41,8 +41,11 @@ namespace HyperDream
         bool boundaryLogged, boundaryState;
         float nextBoundaryLog = 3f;
 
+        TerminatorRoomGrid roomGrid;
+
         void Start()
         {
+            roomGrid = new GameObject("TerminatorRoomGrid").AddComponent<TerminatorRoomGrid>();
             selection = new FilterSelection(filters != null ? filters.Length : 0);
             Apply();
         }
@@ -205,6 +208,7 @@ namespace HyperDream
                 if (edges) passthroughLayer.edgeColor = filter.edgeColor;
             }
 
+            if (roomGrid != null) roomGrid.SetActive(filter != null && filter.detectPeople);
             if (detector != null)
             {
                 detector.Active = PeopleWanted(filter);
