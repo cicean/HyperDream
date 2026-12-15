@@ -66,6 +66,9 @@ Shader "HyperDream/MatrixRain"
         // Depth and contrast (openspec change matrix-depth-contrast).
         _GapShare ("Share of dark columns between strands", Range(0, 0.9)) = 0.45
         _ColSpread ("Spread of column brightness (exponent)", Range(0.5, 5)) = 2.5
+        _LineGlow ("Soft glow around contour lines", Range(0, 2)) = 0.6
+        _EdgeFade ("Rain fade at depth edges", Range(0, 1)) = 0.8
+        _DepthBorder ("Fade width at the depth field-of-view border", Range(0.01, 0.4)) = 0.08
         _BaseDim ("Dimming of the real view between strands", Range(0, 0.85)) = 0.35
         _FogNear ("Fog start (m)", Range(0, 5)) = 1.2
         _FogFar ("Fog end (m)", Range(1, 10)) = 5
@@ -123,6 +126,7 @@ Shader "HyperDream/MatrixRain"
             // (centre yaw, centre tan(pitch), radius yaw, radius tan). Set per frame by MatrixRain.
             float _FarDist, _CellSize, _SurfaceGain, _CodeCap, _Cover, _SurfGamma, _SurfDark, _SurfBright, _WeakCut, _Parallax;
             float _Thermal, _EdgeStep, _FacingShade, _HeadSpeed, _ShimmerRate, _LineDepth, _LineCrease, _StippleGain, _Specks, _PeopleGain;
+            float _LineGlow, _EdgeFade, _DepthBorder;
             float _GapShare, _ColSpread, _BaseDim, _FogNear, _FogFar, _FogMin, _NearGlow, _AaPx, _SpeckSoft, _DebugDepth;
             float _DotGain, _ToneGamma, _DotCell, _DotNearA, _DotNearB, _DotContrast;
             float _DepthOn;             // 1 when the headset's depth is available (set by MatrixRain)
@@ -443,11 +447,13 @@ Shader "HyperDream/MatrixRain"
             }
 
             // Surface point on the eye ray through world point W. Returns the depth along the depth camera's axis.
+            static float gBorder;      // 0..1: 0 outside / at the border of the depth field of view (set by the smooth call)
             float SurfaceAt(float3 O, float3 W, bool smoothDepth, out float3 P)
             {
                 float4 D = mul(_EnvironmentDepthReprojectionMatrices[unity_StereoEyeIndex], float4(W, 1.0));
                 float dw = max(abs(D.w), 0.001);
                 float2 duv = (D.xy / D.w + 1.0) * 0.5;
+                if (smoothDepth) gBorder = D.w > 0.0 ? saturate(min(min(duv.x, 1.0 - duv.x), min(duv.y, 1.0 - duv.y)) / _DepthBorder) : 0.0;
                 float z = smoothDepth ? DepthAt(duv) : min(SampleEnvironmentDepthLinear(duv), _FarDist);
                 // Around a person or an object the depth has a thin ring with no value (it reads as far away), which left a black
                 // band of missing code. Fill it from the farthest valid neighbour a few texels away, so the surface behind carries on
@@ -698,6 +704,9 @@ Shader "HyperDream/MatrixRain"
                         inten *= lerp(1.0, 0.4 + 1.0 * lumN, nearMix * 0.8);
                     }
                 }
+                // Rain only on the inside of surfaces: gone at depth jumps (object edges) and at the depth field-of-view border.
+                float keep = (1.0 - _EdgeFade * edge) * gBorder;
+                inten *= keep;
                 inten = _CodeCap * (1.0 - exp(-inten / _CodeCap));              // soft cap: never washes the picture out
 
                 float lineD = edge * (hit || z < _FarDist ? 1.0 : 0.0) * _LineDepth + crease * _LineCrease;
@@ -711,8 +720,9 @@ Shader "HyperDream/MatrixRain"
                 float faceM = FaceMask(yaw01, tanPitch);
                 float4 lines = ContourLine(d, faceM, 1.0);
                 if (zone > 0.01) lines = lerp(lines, ContourLine(d, faceM, 2.8) * 1.9, zone);      // bolder lines on living things
+                lines += ContourLine(d, faceM, 4.0) * (_LineGlow * 0.5);      // soft halo: a wider, weaker sample in the same pass
                 lines *= lineFog;
-                lineD *= lineFog;
+                lineD *= lineFog * gBorder;
 
                 // Tone dots for depth holes and very near surfaces. This is screen-fixed and uses no recognition or tracking.
                 float dotNear = 1.0 - smoothstep(_DotNearA, _DotNearB, dist);
@@ -767,7 +777,7 @@ Shader "HyperDream/MatrixRain"
                 float alpha = saturate(max(max(col.r, col.g), col.b) * 1.2) * _Cover;
                 // Dark base: where depth finds a surface, the passthrough between the strands is dimmed (black at a capped
                 // alpha), so the code stands out as bright strands on a dark room. Never full black: the room stays readable.
-                alpha = max(alpha, min(_BaseDim, 0.85) * (hit ? 1.0 : 0.0) * vis);
+                alpha = max(alpha, min(_BaseDim, 0.85) * (hit ? 1.0 : 0.0) * vis * keep);
 
                 // Debug (tune.json debugDepth): red = depth at the near clamp (0.2 m), blue = no depth (far or missing).
                 if (_DebugDepth > 0.5)
